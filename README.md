@@ -1,0 +1,67 @@
+# Rimlight for macOS
+
+A free Apple Music companion for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
+
+![Fifteen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
+
+## Controls
+
+Use the gear or Command-comma to open Settings. General sets the source and startup view. Visuals controls backgrounds, colors and layout. Lyrics controls timing and online providers. Audio sets system capture, pulse decay and a global delay for headphones or speakers. Performance controls frame rate and motion. The player keeps its lyric, lighting, 3D and per-song timing controls.
+
+Messages scrolls completed bubbles upward over 320 ms or less, keeping up to four rows in the window and three on the desktop. The final word can remain visible for up to four seconds after its timestamp ends. Other contextual styles bridge pauses up to 1.25 seconds. The current playhead determines the visible history, so seeking can rebuild the conversation immediately. Visual holds never extend the actual beat cue.
+
+**Visualizer only** (Command-3) works in the window and full screen. The 3D menu also has a dedicated Full screen visualizer button. The player hides lyrics, status and track details without erasing the saved lyric choice. If 3D was off it uses Ferrofluid temporarily. Move the mouse to reveal controls. Command-F toggles full screen separately. The window background defaults to the current album artwork, cropped to fill. The desktop overlay always remains transparent.
+
+## Scenes
+
+- Constellation connects individual word-stars. With line-only data, the whole formation appears together. Seeking reconstructs the same pattern.
+- Glass chimes hangs words on translucent prisms that swing at each word onset. Vinyl etches the phrase around a rotating record. Split flap animates hinged letter tiles.
+- Cut glass uses frequency-driven panes around the display. Trefoil maps the 32 frequency bands to sections of a rotating knot. Its thickness and highlights change along the length of the loop.
+
+## Timing
+
+The public [MusicKit hasLyrics property](https://developer.apple.com/documentation/musickit/song/haslyrics) indicates availability. Rimlight gets position, album art and metadata through Music’s scripting dictionary. The animation follows separately sourced timestamps.
+
+- **Word timing** uses the supplied word or syllable cues. [LRCLIB](https://lrclib.net/docs.txt) can return a [Lyricsfile](https://github.com/tranxuanthang/lyricsfile/blob/main/SPECIFICATION.md) with measured words. Rimlight parses a subset of block-style YAML and falls back to LRC. Enable [AMLL](https://amll.dev/reference/http-api/native) in Settings → Lyrics for an additional community TTML lookup. Import a local Enhanced LRC or TTML file for the current song with Command-O.
+- **Line timing** displays a whole phrase at its line timestamp. This is the default for songs with no word data. Word-oriented styles can fall back to a line. Untimed text opens in a manual transcript.
+- **Estimated words** is opt-in for live playback. Adaptive uses the median singing pace inferred from other lines, a syllable heuristic and punctuation. Even spacing and Word length offer simpler alternatives within the same vocal span. None can reliably tell which vowel was sustained. The Timing slider shifts the whole song and cannot correct individual words.
+- **Mixed timing** preserves measured cues and applies the selected fallback to the remaining lines. Messages alternates sides by lyric row, without attempting singer identification.
+
+Community coverage and timing vary with recording, language, spelling and song version. There is no live transcription or forced alignment. No private Apple lyrics endpoint is used.
+
+## Colors and movement
+
+**Visual colors** in Lights, 3D and Settings → Visuals defaults to Album cover. The artwork worker samples a 48 × 48 thumbnail, ranks hues by saturation and brightness and builds a three-stop gradient for bars, rails and ribbons. A single hue gets a lighter tint. Monochrome covers get silver. Choose Neon, Sunset, Ocean or Silver for a consistent appearance across songs.
+
+**Sensitivity** in Lights, 3D and Settings → Audio is one shared preference, starting at 70%. The reset arrow restores this value. Sensitivity controls the threshold for detecting quieter attacks, the movement of reactive lights and the amplitude of 3D effects. Brightness and pulse decay remain independent. Steady stays constant, and Reduce Motion takes precedence.
+
+## Audio and performance
+
+System beats is opt-in on every launch. [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
+
+The HAL callback in Audio/Capture.c copies mono Float32 into a bounded single-producer/single-consumer buffer. It allocates nothing, never waits for the renderer and drops incoming visualization samples when full. A separate worker reads every 16 ms, discards stale backlog, measures bass, midrange and treble levels every 10 ms and optionally computes a Hann-windowed 2,048-point FFT for 32 bands. The three bands have independent thresholds and retrigger intervals. A continuous level envelope keeps softer passages moving between attacks. Pulse-only effects avoid the FFT. Frequent queue drops disable analysis. Audio samples stay in memory. If a device still glitches when capture starts, disable the waveform switch. Cue-driven visuals remain available.
+
+Lightweight mode defaults to 30 fps and a 576-pixel Metal target limit. Select Smooth under Settings → Performance for up to 60 fps and 960 pixels. Static layers and unchanged text are reused. Reduce Motion removes most visual movement. Capture and the GPU are independent of lyric lookup.
+
+## Development
+
+With Xcode selected, from the project directory run
+
+```sh
+./test.sh
+./build.sh
+open Rimlight.app
+```
+
+The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session where Music's scripting dictionary is available.
+
+- App, Commands, Settings and Controls own windows, the menu bar and the SwiftUI popover. Preferences maintains shared state and persists customization.
+- Session owns playback polling, cancellation and source changes. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
+- Stage, Presentation and Render files share layout and layer composition. Palette samples colors on artwork changes. Typography, Lighting and Orb files draw individual scenes. OrbShader contains the Metal source. OrbFallback provides a software path.
+- Pulse, Rhythm, Spectrum and Audio/Capture handle system audio separately from the display link.
+
+Tests use generated cues and tones. Capture tests exercise buffer wraparound, a stalled reader and concurrent handoff. Their timings describe memory copies on the test machine, not end-to-end latency. Before release test live playback through the intended speakers, headphones and Bluetooth devices, denied permissions, external displays, full screen and seeking.
+
+## Sharing
+
+The ZIP contains an ad-hoc signed app and quick-start instructions. No purchase, activation server or subscription is required. A downloaded build may be blocked by Gatekeeper. See [Apple's distribution guide](https://developer.apple.com/macos/distribution/) for Developer ID signing and notarization. A DMG is another container for the same app. It does not change signing requirements. Review provider terms and content rights before public distribution.

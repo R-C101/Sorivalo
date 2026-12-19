@@ -1,0 +1,319 @@
+import Cocoa
+
+// One backing store per independent piece of the composition. A bass hit should
+// never resample the album art, lay out status text, or redraw a Retina screen.
+private final class PaintLayer: CALayer {
+    private var painter: ((CGContext) -> Void)?
+
+    func paint(_ rect: CGRect, at scale: CGFloat, _ block: @escaping (CGContext) -> Void) {
+        if frame != rect { frame = rect }
+        if contentsScale != scale { contentsScale = scale }
+        painter = block
+        setNeedsDisplay()
+    }
+
+    func setTexture(_ texture: CGImage?) {
+        painter = nil
+        contents = texture
+    }
+
+    override func draw(in context: CGContext) {
+        guard let painter else { return }
+        context.saveGState()
+        context.translateBy(x: -frame.minX, y: -frame.minY)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        painter(context)
+        NSGraphicsContext.restoreGraphicsState()
+        context.restoreGState()
+    }
+}
+
+extension CALayer {
+    fileprivate func dissolve(_ duration: Double) {
+        let transition = CATransition()
+        transition.type = .fade
+        transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        transition.duration = duration
+        add(transition, forKey: "change")
+    }
+}
+
+private final class LayerHost: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+final class Canvas: NSView {
+    let stage = Stage()
+    var frameState = Frame() { didSet { updateLayersForPlayback() } }
+    var overlay = false { didSet { needsLayout = true } }
+    var controls = true { didSet { needsLayout = true } }
+
+    // Host layers in a dedicated view so AppKit retains full ownership of its
+    // sibling controls, including their accessibility and focus rings.
+    private let surface = LayerHost()
+    private let typography = LayerHost()
+    private weak var orb: NSView?
+    private let backdrop = PaintLayer()
+    private let lighting = PaintLayer()
+    private let album = PaintLayer()
+    private let progress = CALayer()
+    private let clock = PaintLayer()
+    private let lyric = PaintLayer()
+    private let header = PaintLayer()
+    private var previousLayout: StageLayout?
+    private var previousFrame: Frame?
+    private var lastScheme: VisualColors?
+    private var lastCover: CGImage?
+    private var lastScale: CGFloat = 0
+    private let halos = EdgeHalos()
+    private var lastLightTime = 0.0
+    private var lastLyricTime = 0.0
+    private var lastLightFrame: Frame?
+    private var smoothed = Bands.zero
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for host in [surface, typography] {
+            host.layer = CALayer()
+            host.wantsLayer = true
+            addSubview(host)
+        }
+        // Blend halo sprites directly. Group opacity would allocate a separate
+        // full-window render pass whenever brightness is below 100%.
+        lighting.allowsGroupOpacity = false
+        lighting.masksToBounds = true
+        for layer in [backdrop, lighting] { surface.layer?.addSublayer(layer) }
+        for layer in [album, progress, clock, lyric, header] { typography.layer?.addSublayer(layer) }
+    }
+
+    func installOrb(_ view: NSView) {
+        orb?.removeFromSuperview()
+        view.isHidden = true
+        addSubview(view, positioned: .below, relativeTo: typography)
+        orb = view
+        previousLayout = nil
+        needsLayout = true
+    }
+
+    var safeBottom: CGFloat {
+        guard overlay, let screen = window?.screen else { return 0 }
+        return screen.visibleFrame.minY - screen.frame.minY
+    }
+
+    required init?(coder: NSCoder) { fatalError("Canvas is created programmatically") }
+
+    override func layout() {
+        super.layout()
+        surface.frame = bounds
+        typography.frame = bounds
+        updateLayersForPlayback()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
+    private func updateLayersForPlayback() {
+        guard !bounds.isEmpty, let window else { return }
+        let f = frameState
+        let layout = StageLayout(bounds, frame: f, overlay: overlay, controls: controls, safeBottom: safeBottom)
+        let scale = window.backingScaleFactor
+        let old = previousFrame
+        let resize = previousLayout != layout || lastScale != scale
+        let coverChanged = lastCover !== stage.sleeve.cover
+        let artChanged = coverChanged || lastScheme != stage.sleeve.scheme
+        let trackChanged = old?.track != f.track
+        let animate = !f.reduced && old != nil && !inLiveResize
+        let stage = self.stage
+        let now = CACurrentMediaTime()
+        defer {
+            previousLayout = layout
+            previousFrame = f
+            lastScale = scale
+            lastCover = stage.sleeve.cover
+            lastScheme = stage.sleeve.scheme
+        }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        let backgroundChanged = old?.background != f.background
+        if resize || coverChanged || backgroundChanged {
+            backdrop.isHidden = overlay
+            if !overlay {
+                if animate && (coverChanged || backgroundChanged) { backdrop.dissolve(0.32) }
+                let resolution =
+                    f.background == .artwork
+                    ? min(scale, 1800 / max(bounds.width, bounds.height)) : min(1, 384 / bounds.height)
+                backdrop.paint(bounds, at: resolution) { stage.backdrop($0, layout.bounds, mode: f.background) }
+            }
+        }
+        if animate && artChanged { lighting.dissolve(0.32) }
+        updateLighting(layout, frame: f, refresh: resize || artChanged, animate: animate, now: now)
+        let orbChanged = old?.orb != f.orb
+        if let orb, resize || orbChanged || old?.lyrics != f.lyrics {
+            let art = f.showArtwork ? layout.art : layout.visualizerFrame(controls: controls)
+            if !art.isEmpty { orb.frame = art.integral }
+            orb.alphaValue = (!f.showArtwork && f.lyrics != .off) ? 0.54 : 1
+            orb.isHidden = f.orb == .off
+        }
+        if resize || artChanged || trackChanged || orbChanged {
+            if animate && (artChanged || trackChanged) { album.dissolve(0.2) }
+            album.isHidden = !f.showArtwork
+            if f.showArtwork {
+                album.paint(layout.albumBounds, at: scale) { stage.album($0, f, layout) }
+            }
+            progress.isHidden = layout.timeline.isEmpty
+            progress.backgroundColor = stage.sleeve.hot.cgColor
+            clock.isHidden = layout.timeline.isEmpty
+        }
+        if !layout.timeline.isEmpty {
+            var fill = layout.progress(at: f.position, duration: f.track.duration)
+            // Only move the playhead when it advances a physical pixel.
+            fill.size.width = (fill.width * scale).rounded() / scale
+            if progress.frame != fill { progress.frame = fill }
+            if resize || trackChanged || old?.position.rounded(.down) != f.position.rounded(.down) {
+                let clockRect = CGRect(
+                    x: layout.clock.minX, y: layout.clock.midY - 14 * layout.scale,
+                    width: layout.clock.width / 2, height: 28 * layout.scale)
+                clock.paint(clockRect, at: scale) { _ in stage.elapsed(f, layout) }
+            }
+        }
+        if resize || old?.source != f.source || old?.status != f.status {
+            header.isHidden = layout.header.isEmpty
+            if !header.isHidden { header.paint(layout.header, at: scale) { _ in stage.header(f, layout) } }
+        }
+
+        if old?.visualizerOnly != f.visualizerOnly { lyric.isHidden = f.visualizerOnly }
+        if f.visualizerOnly { return }
+        let modeChanged = old?.lyrics != f.lyrics || old?.estimateWords != f.estimateWords
+        let newMessage = old?.message != f.message
+        let cue = f.visualCue
+        let oldCue = old?.visualCue
+        let cueChanged = oldCue != cue
+        let releaseChanged =
+            cue.map {
+                let ended = f.position + f.offset >= $0.end
+                return ended != ((old?.position ?? 0) + (old?.offset ?? 0) >= $0.end)
+            } ?? false
+        let redraw =
+            resize || trackChanged || modeChanged || newMessage || cueChanged || releaseChanged
+            || old?.offset != f.offset || old?.reduced != f.reduced || artChanged
+            || old?.lightweight != f.lightweight
+
+        if !redraw {
+            guard let cue, let old, f.message.isEmpty, f.lyrics != .off, !f.reduced,
+                f.animates(cue, since: old),
+                !f.lightweight || now - lastLyricTime >= 0.023
+            else { return }
+        }
+        lastLyricTime = now
+        if animate {
+            if modeChanged || newMessage || trackChanged {
+                lyric.dissolve(0.19)
+            } else if cueChanged {
+                switch f.lyrics {
+                case .words, .echo, .stamp, .curl: lyric.dissolve(0.09)
+                default: break
+                }
+            }
+        }
+        let rect = layout.text.insetBy(dx: -18, dy: -30)
+        // Bound temporary bitmap work on large Retina and external displays.
+        let resolution = f.lightweight ? min(scale, max(1, 1400 / rect.width)) : scale
+        lyric.paint(rect, at: resolution) { c in
+            stage.lyrics(c, f, layout.text, scale: layout.lyricScale, overlay: layout.overlay)
+        }
+    }
+
+    private func updateLighting(
+        _ layout: StageLayout, frame f: Frame, refresh: Bool,
+        animate: Bool, now: Double
+    ) {
+        let old = lastLightFrame
+        let change = old?.light != f.light
+        let stage = self.stage
+        let reset = refresh || change || f.reduced != old?.reduced || f.lightweight != old?.lightweight
+        if change && animate { lighting.dissolve(0.24) }
+        if reset {
+            halos.remove()
+            lighting.frame = bounds
+            lighting.opacity = 1
+            lighting.setTexture(nil)
+        }
+        let delta = now - lastLightTime
+        if !reset && old?.brightness == f.brightness {
+            guard !f.reduced, !f.lightweight || delta >= 0.023 else { return }
+            switch f.light {
+            case .steady, .off: return
+            case .pulse, .corners:
+                guard f.pulse != old?.pulse else { return }
+            case .orbit:
+                guard f.position != old?.position || f.pulse != old?.pulse else { return }
+            case .bars, .strips, .meter:
+                guard f.bands != old?.bands || smoothed != f.bands else { return }
+            case .stars, .wave, .glass:
+                guard f.position != old?.position || f.bands != old?.bands || f.pulse != old?.pulse
+                else { return }
+            }
+        }
+        lastLightFrame = f
+        lastLightTime = now
+        switch f.light {
+        case .off: break
+        case .pulse, .steady:
+            if reset { lighting.setTexture(stage.edgeTexture(aspect: bounds.width / bounds.height)) }
+            let alpha = Float((f.edgeOpacity(overlay: overlay) * 255).rounded() / 255)
+            if lighting.opacity != alpha { lighting.opacity = alpha }
+        case .orbit, .corners:
+            if reset { halos.install(on: lighting, frame: f, sleeve: stage.sleeve) }
+            if lighting.opacity != Float(f.brightness) { lighting.opacity = Float(f.brightness) }
+            halos.update(in: bounds, frame: f)
+        default:
+            if reset { smoothed = f.bands }
+            // Ease across FFT windows without delaying the first attack.
+            let attack = Float(1 - exp(-delta / 0.024))
+            let release = Float(1 - exp(-delta / 0.074))
+            for i in 0..<32 {
+                let difference = f.bands[i] - smoothed[i]
+                if abs(difference) < 0.005 {
+                    smoothed[i] = f.bands[i]
+                } else {
+                    smoothed[i] += difference * (difference > 0 ? attack : release)
+                }
+            }
+            var current = f
+            current.bands = smoothed
+            let controls = self.controls
+            let resolution = min(1, (f.lightweight ? 880 : 1250) / max(bounds.width, bounds.height))
+            lighting.paint(bounds, at: resolution) { c in
+                stage.lighting(c, layout.bounds, current, overlay: layout.overlay, controls: controls)
+            }
+        }
+    }
+}
+
+extension Frame {
+    /// Between cue boundaries many styles become static after their entrance.
+    /// Audio changes alone should not invalidate a held word or an untimed line.
+    fileprivate func animates(_ cue: Cue, since old: Frame) -> Bool {
+        guard old.position != position || (lyrics == .sky && old.pulse != pulse) else { return false }
+        let age = min(position, old.position) + offset - cue.start
+        let remaining = cue.end - max(position, old.position) - offset
+        switch lyrics {
+        case .sky, .vinyl, .chimes: return true
+        case .off: return false
+        case .type: return age < 0.36 || (!cue.lineOnly && age < (cue.end - cue.start) * 0.65)
+        case .karaoke: return age < 0.36 || (!cue.lineOnly && remaining > 0)
+        case .lines, .messages, .roll, .focus, .departure: return age < 0.36
+        case .words, .echo:
+            return (!cue.lineOnly || lyrics == .echo) && (age < 0.30 || (remaining > 0 && remaining < 0.10))
+        case .curl: return !cue.lineOnly && age < 0.30
+        case .stamp, .stack: return age < 0.30
+        }
+    }
+}

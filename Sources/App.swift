@@ -1,0 +1,244 @@
+import Cocoa
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var window: NSWindow!
+    private var panel: NSPanel!
+    private let canvas = Canvas()
+    private let dock = Canvas()
+    private let stageOrb = OrbView(frame: .zero)
+    private let overlayOrb = OrbView(frame: .zero)
+    private var icon: NSStatusItem!
+    private var footer: NSHostingView<ControlBar>!
+    private var clock: CADisplayLink?
+    private var lastMove = 0.0
+    private var pendingOverlay = false
+    private let defaults = Preferences()
+    private lazy var session = ListeningSession(defaults)
+    private lazy var commands = Commands(defaults: defaults, session: session, owner: self)
+    private let settings = SettingsWindow()
+    private var transcript: NSPanel?
+    private var monitor: Any?
+    private var now: Double { CACurrentMediaTime() }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 690),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.contentMinSize = NSSize(width: 880, height: 540)
+        window.title = "Rimlight"
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentView = canvas
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        window.acceptsMouseMovedEvents = true
+        canvas.installOrb(stageOrb)
+
+        panel = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.isReleasedWhenClosed = false
+        dock.overlay = true
+        panel.contentView = dock
+        dock.installOrb(overlayOrb)
+
+        icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Rimlight")
+        icon.button?.toolTip = "Rimlight"
+        commands.install(icon)
+        footer = NSHostingView(rootView: ControlBar(p: defaults) { [weak self] in self?.run($0) })
+        footer.translatesAutoresizingMaskIntoConstraints = false
+        canvas.addSubview(footer)
+        NSLayoutConstraint.activate([
+            footer.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
+            footer.bottomAnchor.constraint(equalTo: canvas.bottomAnchor, constant: -27),
+        ])
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown, .leftMouseDown]) {
+            [weak self] event in
+            if let self { self.lastMove = self.now }
+            return event
+        }
+        let sample = canvas.stage.sleeve
+        let fallback = Sleeve(Artwork.placeholder)
+        session.onSleeve = { [weak self] sleeve in
+            guard let self else { return }
+            var art = sleeve ?? (self.defaults.follow ? fallback : sample)
+            art.scheme = self.defaults.colors
+            self.defaults.albumPalette = art.album
+            self.canvas.stage.sleeve = art
+            self.dock.stage.sleeve = art
+        }
+        session.onError = { [weak self] title, message in
+            guard let self else { return }
+            if self.panel.isVisible { self.showWindow() }
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = message
+            alert.beginSheetModal(for: NSApp.keyWindow ?? self.window)
+        }
+        defaults.changed = { [weak self] in
+            guard let self else { return }
+            self.lastMove = self.now
+            if self.defaults.colors != self.canvas.stage.sleeve.scheme {
+                self.canvas.stage.sleeve.scheme = self.defaults.colors
+                self.dock.stage.sleeve.scheme = self.defaults.colors
+            }
+            self.session.apply()
+            self.refreshRate()
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(motionChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        session.apply()
+        if defaults.startup == .overlay {
+            showOverlay()
+        } else {
+            showWindow()
+            if defaults.startup == .fullScreen { window.toggleFullScreen(nil) }
+        }
+    }
+
+    @objc private func motionChanged() { session.updateMotion() }
+    func run(_ command: Command) {
+        switch command {
+        case .settings: settings.show(defaults) { [weak self] in self?.run($0) }
+        case .fullVisualizer:
+            if panel.isVisible { showWindow() }
+            defaults.visualizerOnly = true
+            if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+        case .fullscreen: window.toggleFullScreen(nil)
+        case .overlay: showOverlay()
+        case .transport(let direction): session.transport(direction)
+        case .audio: session.toggleAudio()
+        case .reload: session.reload()
+        case .transcript: showTranscript()
+        case .importFile:
+            if panel.isVisible { showWindow() }
+            let dialog = NSOpenPanel()
+            dialog.allowedContentTypes = ["lrc", "ttml"].compactMap { UTType(filenameExtension: $0) }
+            dialog.allowsMultipleSelection = false
+            dialog.beginSheetModal(for: NSApp.keyWindow ?? window) { [weak self] result in
+                if result == .OK, let url = dialog.url { self?.session.importLyrics(url) }
+            }
+        }
+    }
+
+    private func showTranscript() {
+        guard !defaults.transcript.isEmpty else { return }
+        if panel.isVisible { showWindow() }
+        if transcript == nil {
+            let sheet = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: 440, height: 530),
+                styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+            sheet.title = "Lyrics · Manual scroll"
+            sheet.contentView = NSHostingView(rootView: Transcript(p: defaults))
+            sheet.isReleasedWhenClosed = false
+            sheet.center()
+            transcript = sheet
+        }
+        transcript?.makeKeyAndOrderFront(nil)
+    }
+
+    func showWindow() {
+        pendingOverlay = false
+        panel.orderOut(nil)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        lastMove = now
+        attachClock(to: canvas)
+    }
+
+    private func showOverlay() {
+        if window.styleMask.contains(.fullScreen) {
+            pendingOverlay = true
+            window.toggleFullScreen(nil)
+            return
+        }
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        transcript?.orderOut(nil)
+        panel.setFrame(screen.frame, display: true)
+        panel.orderFrontRegardless()
+        window.orderOut(nil)
+        attachClock(to: dock)
+    }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        if pendingOverlay {
+            pendingOverlay = false
+            showOverlay()
+        }
+    }
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        if panel.isVisible, let screen = panel.screen ?? NSScreen.main {
+            panel.setFrame(screen.frame, display: true)
+        }
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return true
+    }
+    func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
+    func applicationWillTerminate(_ notification: Notification) {
+        clock?.invalidate()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        session.stop()
+    }
+    private func attachClock(to view: Canvas) {
+        clock?.invalidate()
+        let link = view.displayLink(target: self, selector: #selector(tick))
+
+        link.add(to: .main, forMode: .common)
+        clock = link
+        refreshRate()
+        tick()
+    }
+    private func refreshRate() {
+        let rate: Float = defaults.lightweight ? 30 : 60
+        clock?.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: rate, preferred: rate)
+    }
+    @objc private func tick() {
+        let overlay = panel.isVisible
+        let view = overlay ? dock : canvas
+        let f = session.frame(at: now)
+        let hide =
+            defaults.autoHide && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
+            && now - lastMove > 3
+            && (f.visualizerOnly || f.message.isEmpty)
+            && (NSApp.keyWindow === window || !NSApp.isActive)
+            && (f.visualizerOnly || !footer.frame.contains(window.mouseLocationOutsideOfEventStream))
+        if canvas.controls == hide {
+            canvas.controls = !hide
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = f.reduced ? 0 : 0.20
+                footer.animator().alphaValue = hide ? 0 : 1
+            }
+        }
+        if overlay {
+            let hidden = defaults.hidePaused && !defaults.playing
+            if dock.isHidden != hidden { dock.isHidden = hidden }
+            if hidden { return }
+        }
+        view.frameState = f
+        if f.orb != .off { (overlay ? overlayOrb : stageOrb).update(f, sleeve: view.stage.sleeve) }
+    }
+}
+
+private struct Transcript: View {
+    @ObservedObject var p: Preferences
+    var body: some View {
+        ScrollView {
+            Text(p.transcript.isEmpty ? "No transcript available" : p.transcript)
+                .font(.system(size: 21, weight: .medium)).lineSpacing(9).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(28)
+        }.frame(minWidth: 300, minHeight: 320).id(p.transcript)
+    }
+}
