@@ -1,10 +1,10 @@
-Rimlight 0.6 for Mac
+Rimlight 0.6.1 for Mac
 Apple silicon and Intel • macOS 14.2 or newer
 
 Open Rimlight.app. Use the source menu at the left end of the bottom bar to switch between the silent preview and Music on this Mac.
 
 1. Start a song in Music, choose Apple Music in Rimlight and allow Automation. The app reads the track, playhead and cover. The previous, play and next buttons control Music in live mode.
-2. Pick a lyric scene in Lyrics. Messages keeps each finished line visible as the next bubble pushes it up, Word stack rolls through the phrase, and Karaoke highlights available word cues. Settings are saved locally.
+2. Pick a lyric scene in Lyrics. Each style holds the last word or line until the next one starts. Messages keeps each finished line visible as the next bubble pushes it up, Word stack rolls through the phrase, and Karaoke highlights available word cues. Settings are saved locally.
 3. Open Lights and try DJ Bars or LED Rails. Use the waveform button to analyze system audio. Leave it off for cue-driven lighting. Lightweight mode is on by default. If playback ever stutters, turn the waveform button off.
 4. Try 3D → Ferrofluid, Retro grid, Plasma, Lava or Trefoil. Turn on Visualizer only or press Command-3 to center the 3D visual and hide lyrics and track details. Press Command-3 again to restore your listening layout. Full screen visualizer opens the same view in full screen. Move the pointer to bring controls back.
 5. Timing shows the lyric source. With real word timestamps the app follows the supplied cues. For line-only lyrics it shows each whole line by default. Optional word estimates can miss stretched notes. Plain text opens as a manual transcript. Import a timed LRC or TTML file for the current song with Command-O.

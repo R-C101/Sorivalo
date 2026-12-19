@@ -84,7 +84,7 @@ extension Stage {
             var old = [[Character]]()
             if phase < 1, line.index > 0 {
                 let previous = f.score.cues[line.index - 1]
-                if cue.start - previous.end < 0.5 { old = FlapBoard.rows(previous.text) }
+                old = FlapBoard.rows(previous.text)
             }
 
             c.saveGState()

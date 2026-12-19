@@ -176,7 +176,7 @@ enum Lyrics {
         guard let url = parts?.url else { throw URLError(.badURL) }
         var request = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.setValue("Rimlight/0.6 (macOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Rimlight/0.6.1 (macOS)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         switch (response as? HTTPURLResponse)?.statusCode {

@@ -26,17 +26,45 @@ func runSceneTests() {
     let fast = Phrase(score, 1.09, style: .messages)!
     expect(fast.arrival > fast.wordArrival && fast.arrival < 1, "rapid words don't restart a row transition")
     expect(Phrase(score, 1.09, style: .messages, reduced: true)?.arrival == 1, "reduce motion skips scrolling")
-    expect(
-        Phrase(score, 6, style: .messages) == nil && Phrase(score, 8, style: .messages)?.history.count == 1,
-        "clear visual history at instrumental breaks")
     expect(Phrase(score, 0.1, style: .messages)?.history.count == 1, "seeking back clears future text")
-    for style: Typography in [.lines, .roll, .stack, .type, .karaoke, .focus] {
+    let longRest = Score(cues: [
+        Cue(start: 1, end: 1.2, text: "Stay", line: "Stay here", measured: true, row: 0),
+        Cue(start: 2, end: 2.1, text: "here", line: "Stay here", measured: true, row: 0),
+        Cue(start: 32, end: 33, text: "Next", line: "Next", measured: true, row: 1),
+    ])
+    var frame = Frame()
+    frame.score = longRest
+    frame.offset = -0.2
+    for style in Typography.allCases where style != .off {
+        frame.lyrics = style
+        frame.position = 32.19
+        let last = Phrase(longRest, 31.99, style: style)
         expect(
-            Phrase(score, 0.8, style: style)?.through == "Stay here!"
-                && Phrase(score, 3.2, style: style) == nil,
-            "\(style.rawValue) holds brief rests and clears long gaps")
+            frame.cue == nil && frame.visualCue?.text == "here" && last?.isHeld == true
+                && last?.through == "Stay here" && Phrase(longRest, 1.9, style: style)?.current.text == "Stay",
+            "\(style.rawValue) holds across rests within and between lines")
+        frame.position = 32.2
+        expect(
+            frame.visualCue?.text == "Next" && Phrase(longRest, 32, style: style)?.history.last?.text == "here"
+                && Phrase(longRest, 60, style: style)?.current.text == "Next"
+                && Phrase(longRest, 0.99, style: style) == nil,
+            "\(style.rawValue) switches on the next start, holds the outro and clears on seek to intro")
     }
-    expect(Phrase(score, 0.8, style: .words) == nil, "isolated word effects follow measured end times")
+    frame.lyrics = .off
+    expect(frame.visualCue == nil && Phrase(longRest, 4, style: .off) == nil, "Off stays blank")
+    let lineOnly = Score.lrc("[00:01.00]First line\n[00:03.00]\n[00:17.00]Second line", duration: 20)
+        .lineSynced()
+    expect(
+        Typography.allCases.filter { $0 != .off }.allSatisfy {
+            Phrase(lineOnly, 16.99, style: $0)?.through == "First line"
+                && Phrase(lineOnly, 17, style: $0)?.through == "Second line"
+        }, "line-only lyrics hold through explicit timed gaps")
+    let before = Phrase(longRest, 31.99, style: .messages)!.bubbles(overlay: false)
+    let after = Phrase(longRest, 32, style: .messages)!.bubbles(overlay: false)
+    expect(
+        before.first?.text == after.first?.text && before.first?.offset == after.first?.offset,
+        "long rests preserve bubble transition geometry")
+
 }
 
 private func testBubbleMotion() {

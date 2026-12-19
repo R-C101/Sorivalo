@@ -82,13 +82,11 @@ struct Constellation {
             let age = time - score.cues[lineOnly ? begin : begin + i].start
             let reveal = reduced ? 1 : 1 - pow(max(0, 1 - age / 0.24), 3)
             let active = lineOnly || i == visible - 1
-            let release = reduced ? 0 : max(0, 1 - (time - phrase.current.end) / 0.14)
-            let emphasis = phrase.isHeld ? release : 1
             let tail = i == visible - 2 && !lineOnly ? 1 - phrase.wordArrival : 0
             nodes.append(
                 Star(
                     word: words[i], point: center, size: size, reveal: reveal,
-                    emphasis: active ? emphasis : tail))
+                    emphasis: active ? 1 : tail))
         }
         stars = nodes
     }

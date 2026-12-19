@@ -19,23 +19,11 @@ enum Typography: String, CaseIterable {
     case off = "Off"
 }
 
-// The audio clock owns cue start/end times. A visual history can stay visible
-// through a rest without keeping the previous word active in the beat detector.
-extension Typography {
-    func historyDuration(for cue: Cue) -> Double {
-        switch self {
-        case .messages: return 4
-        case .lines, .roll, .stack, .type, .karaoke, .focus, .sky, .departure, .vinyl, .chimes: return 1.25
-        default: return cue.lineOnly ? 1.25 : 0
-        }
-    }
-}
-
+// Hold the last cue whose start has passed. Measured ends still control
+// karaoke progress and audio analysis, never the lifetime of visible text.
 extension Score {
     fileprivate func visibleIndex(at time: Double, style: Typography) -> Int? {
-        guard let index = index(at: time) else { return nil }
-        let cue = cues[index]
-        return time < cue.end + style.historyDuration(for: cue) ? index : nil
+        style == .off ? nil : index(at: time)
     }
 }
 
@@ -113,7 +101,6 @@ struct Phrase {
         // One extra row holds the departing item until it reaches zero opacity.
         while j >= 0 && past.count < 5 {
             let old = all[j]
-            guard all[j + 1].start - old.end < style.historyDuration(for: old) else { break }
             past.append(old)
             repeat { j -= 1 } while j >= 0 && all[j].row == old.row
         }
@@ -235,7 +222,6 @@ extension Stage {
         let duration = min(0.26, 0.66 * max(0.06, cue.end - cue.start))
         let phase = f.reduced ? 1 : min(1, max(0, (time - cue.start) / duration))
         let entry = f.reduced ? 0 : pow(1 - phase, 3)
-        let release = f.reduced ? 0 : pow(max(0, 1 - max(0, cue.end - time) / min(0.09, duration)), 2)
         let slide = 1 - line.arrival
         let progress = f.reduced || cue.lineOnly || line.isHeld ? 1 : line.progress
         let rowPhase = line.history.count > 1 ? line.arrival : 1
@@ -285,11 +271,11 @@ extension Stage {
                     cue.text.uppercased(), box.insetBy(dx: 14 * s, dy: 0), 89 * s, rgb(0x100919), heavy,
                     align: .center, scale: true)
             } else {
-                let k = 1 - 0.11 * entry + 0.013 * sin(phase * Double.pi) - 0.013 * release
+                let k = 1 - 0.11 * entry + 0.013 * sin(phase * Double.pi)
                 c.scaleBy(x: k, y: k)
                 label(
                     cue.text,
-                    CGRect(x: -width / 2, y: (-21 * entry + 7 * release) * s, width: width, height: 0),
+                    CGRect(x: -width / 2, y: -21 * entry * s, width: width, height: 0),
                     (f.lyrics == .echo ? 114 : 124) * s, .white, heavy, align: .center, scale: true)
             }
             c.restoreGState()
@@ -372,7 +358,7 @@ extension Stage {
             let left = x - min(width - 10, measure(text, typeface)) / 2
             let start = left + measure(line.prefix, typeface)
             let end = left + measure(line.through, typeface)
-            if f.lyrics == .focus && !line.isHeld {
+            if f.lyrics == .focus {
                 c.setFillColor(sleeve.cool.withAlphaComponent(0.54).cgColor)
                 let box = CGRect(
                     x: start - 4, y: y - size * 0.65, width: max(4, end - start + 8), height: size * 1.3)
@@ -381,20 +367,15 @@ extension Stage {
             }
             center(text, 0, size / s, Color.white.withAlphaComponent(0.48), face)
             c.saveGState()
-            let x0 = f.lyrics == .focus && !line.isHeld ? start - 2 : area.minX
-            let x1 = f.lyrics == .focus ? (line.isHeld ? x0 : end + 2) : start + (end - start) * progress
+            let x0 = f.lyrics == .focus ? start - 2 : area.minX
+            let x1 = f.lyrics == .focus ? end + 2 : start + (end - start) * progress
             c.clip(to: CGRect(x: x0, y: y - size, width: max(0, x1 - x0), height: size * 2))
             center(text, 0, size / s, .white, face)
             c.restoreGState()
             if !overlay { center(line.following, -74, 23, dim, "AvenirNext-Medium") }
         case .stack:
             let all = f.score.cues
-            var oldest = line.index
-            while oldest > 0 && oldest > line.index - 4 {
-                let previous = all[oldest - 1]
-                guard all[oldest].start - previous.end < f.lyrics.historyDuration(for: previous) else { break }
-                oldest -= 1
-            }
+            let oldest = max(0, line.index - 4)
             let advance = oldest == line.index ? 1 : line.wordArrival
             for index in oldest...line.index {
                 let j = line.index - index

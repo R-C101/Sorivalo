@@ -331,7 +331,7 @@ extension Frame {
         case .karaoke: return age < 0.36 || (!cue.lineOnly && remaining > 0)
         case .lines, .messages, .roll, .focus, .departure: return age < 0.36
         case .words, .echo:
-            return (!cue.lineOnly || lyrics == .echo) && (age < 0.30 || (remaining > 0 && remaining < 0.10))
+            return (!cue.lineOnly || lyrics == .echo) && age < 0.30
         case .curl: return !cue.lineOnly && age < 0.30
         case .stamp, .stack: return age < 0.30
         }
