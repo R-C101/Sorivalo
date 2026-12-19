@@ -38,10 +38,10 @@ extension Frame {
 }
 
 extension Stage {
-    func edgeTexture(aspect ratio: Double) -> CGImage {
-        if let rim, abs(aspect - ratio) <= 0.08 { return rim }
+    func edgeTexture(aspect ratio: Double, height: Int = 600) -> CGImage {
+        if let rim, abs(aspect - ratio) <= 0.08 && rim.height == height { return rim }
         aspect = ratio
-        let texture = sleeve.rim(min(5, max(0.2, ratio)))
+        let texture = sleeve.rim(min(5, max(0.2, ratio)), height: height)
         rim = texture
         return texture
     }
@@ -146,7 +146,7 @@ extension Stage {
                 }
             }
         case .stars:
-            for i in 0..<(f.lightweight ? 85 : 160) {
+            for i in 0..<(f.resolution == .economy ? 85 : 160) {
                 let x = Double(i)
                 let d = (x * 0.37 + t * 0.27).truncatingRemainder(dividingBy: 1)
                 let p = b.perimeter(x * 0.618 + t * 0.015)
@@ -196,7 +196,7 @@ final class EdgeHalos {
     func install(on parent: CALayer, frame: Frame, sleeve: Sleeve) {
         remove()
         let orbit = frame.light == .orbit
-        let count = orbit ? (frame.lightweight ? 7 : 14) : 2
+        let count = orbit ? (frame.resolution == .economy ? 7 : 14) : 2
         for color in [sleeve.hot, sleeve.cool] {
             let texture = Self.texture(color)
             for index in 0..<count {

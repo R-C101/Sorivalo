@@ -154,8 +154,7 @@ struct Sleeve {
 
     // A small texture is stretched once by the compositor. Distance, corner
     // falloff and x/y trigonometric terms are tabulated before touching pixels.
-    func rim(_ aspect: Double) -> CGImage {
-        let h = 300
+    func rim(_ aspect: Double, height h: Int) -> CGImage {
         let w = Int(Double(h) * aspect)
         let unit = 400.0 / Double(h)
         let edge = Int(92 / unit) + 1

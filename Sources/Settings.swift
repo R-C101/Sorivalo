@@ -195,24 +195,23 @@ private struct SettingsView: View {
                 Text("Lightweight · 30 fps").tag(true)
                 Text("Smooth · 60 fps").tag(false)
             }
-            Text(
-                p.lightweight
-                    ? "Caps 3D rendering at 576 pixels and reduces the detail of edge effects to lower CPU and GPU load."
-                    : "Renders up to 60 frames per second and increases the 3D resolution limit to 960 pixels."
-            )
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Picker("Render resolution", selection: $p.resolution) {
+                ForEach(RenderResolution.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Text(p.resolution.details).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Reduce motion", isOn: $p.reduceMotion)
             Text("The macOS Reduce Motion setting is always respected.").foregroundStyle(.secondary)
         }
         Section("Playback stability") {
             Text(
-                "If playback skips, try Lightweight mode and turn off system beats in Audio. Lighting can keep following lyric cues without capturing sound."
+                "If playback skips, lower the resolution or turn off system beats. Lighting will still follow lyric cues."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Use lightweight mode and stop audio capture") {
+            Button("Use Economy at 30 fps and stop capture") {
                 p.lightweight = true
+                p.resolution = .economy
                 if p.audio { action(.audio) }
-            }.disabled(p.connecting || (p.lightweight && !p.audio))
+            }.disabled(p.connecting || (p.lightweight && p.resolution == .economy && !p.audio))
         }
     }
 }

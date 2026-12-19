@@ -27,6 +27,7 @@ struct Frame {
     var status = "Simulated beats"
     var reduced = false
     var lightweight = true
+    var resolution: RenderResolution = .high
     var estimateWords = false
     var showArtwork = true
     var visualizerOnly = false

@@ -56,7 +56,7 @@ final class OrbView: NSView, MTKViewDelegate {
     private var renderer: OrbRenderer?
     private var input: OrbInput?
     private var started = false
-    private var pixelLimit: CGFloat = 960
+    private var resolution: RenderResolution = .high
     private var fallback: (Frame, Sleeve)?
     private var lastUpdate = CACurrentMediaTime()
 
@@ -79,9 +79,8 @@ final class OrbView: NSView, MTKViewDelegate {
             }
             return
         }
-        let limit: CGFloat = frame.lightweight ? 576 : 960
-        if pixelLimit != limit {
-            pixelLimit = limit
+        if resolution != frame.resolution {
+            resolution = frame.resolution
             needsLayout = true
         }
         if isHidden { isHidden = false }
@@ -161,7 +160,7 @@ final class OrbView: NSView, MTKViewDelegate {
         guard let metal, !bounds.isEmpty else { return }
         let side = min(bounds.width, bounds.height)
         metal.frame = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
-        let pixels = max(1, min(pixelLimit, ceil(side * (window?.backingScaleFactor ?? 1))))
+        let pixels = resolution.orbPixels(side: side, backing: window?.backingScaleFactor ?? 1)
         if metal.drawableSize.width != pixels || metal.drawableSize.height != pixels {
             metal.drawableSize = CGSize(width: pixels, height: pixels)
         }

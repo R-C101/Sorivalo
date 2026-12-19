@@ -1,4 +1,4 @@
-Rimlight 0.5 for Mac
+Rimlight 0.6 for Mac
 Apple silicon and Intel • macOS 14.2 or newer
 
 Open Rimlight.app. Use the source menu at the left end of the bottom bar to switch between the silent preview and Music on this Mac.
@@ -25,7 +25,7 @@ Press Command-comma or click the gear. Changes apply immediately.
 • Visuals controls the background, colors, album details and Visualizer only.
 • Lyrics shows the timing source. Turn on estimates to choose Adaptive, Even spacing or Word length. These only change missing word times. You can also enable an extra community lookup from AMLL.
 • Audio controls system beats, sensitivity, pulse decay and a global lyric delay for wireless speakers or headphones. The player’s Timing slider adjusts just the current song.
-• Performance lets you choose Lightweight (30 fps) or Smooth (up to 60 fps), reduce motion or stop capture and return to Lightweight in one click.
+• Performance controls frame rate and resolution separately. High at 30 fps is the default. For maximum sharpness on a 4K screen, choose Native display. If playback stutters, try Balanced or Economy. The one-click fallback uses Economy at 30 fps and stops capture.
 
 Privacy
 The app sends title, artist, album and duration to LRCLIB to find lyrics. Optional AMLL lookup also sends title and primary artist to api.amll.dev. System beats analyzes all Mac output in memory, including other apps. Audio is never saved or uploaded. No microphone is used. System beats starts off after relaunch. Permissions are under System Settings → Privacy & Security → Automation and Screen & System Audio Recording.

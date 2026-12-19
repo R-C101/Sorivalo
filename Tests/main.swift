@@ -101,3 +101,4 @@ expect(
     "decode Music response")
 runReactionTests()
 runPresentationTests()
+runResolutionTests()

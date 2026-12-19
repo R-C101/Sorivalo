@@ -63,6 +63,7 @@ final class Preferences: ObservableObject {
     @Published var offset: Double = 0
     @Published var audio = false
     @Published var connecting = false
+    @Published var resolution: RenderResolution { didSet { save(resolution.rawValue, "resolution") } }
     @Published var lightweight: Bool { didSet { save(lightweight, "lightweight") } }
     @Published var timing = ""
     @Published var playing = true
@@ -91,6 +92,7 @@ final class Preferences: ObservableObject {
         artwork = defaults.bool(forKey: "artwork")
         follow = defaults.bool(forKey: "followMusic")
         community = defaults.bool(forKey: "community")
+        resolution = RenderResolution(rawValue: defaults.string(forKey: "resolution") ?? "") ?? .high
         lightweight = defaults.bool(forKey: "lightweight")
         reduceMotion = defaults.bool(forKey: "reduceMotion")
     }

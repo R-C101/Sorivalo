@@ -56,6 +56,7 @@ final class Canvas: NSView {
     private weak var orb: NSView?
     private let backdrop = PaintLayer()
     private let lighting = PaintLayer()
+    private var strips: [(layer: PaintLayer, rect: CGRect)] = []
     private let album = PaintLayer()
     private let progress = CALayer()
     private let clock = PaintLayer()
@@ -122,7 +123,7 @@ final class Canvas: NSView {
         let layout = StageLayout(bounds, frame: f, overlay: overlay, controls: controls, safeBottom: safeBottom)
         let scale = window.backingScaleFactor
         let old = previousFrame
-        let resize = previousLayout != layout || lastScale != scale
+        let resize = previousLayout != layout || lastScale != scale || old?.resolution != f.resolution
         let coverChanged = lastCover !== stage.sleeve.cover
         let artChanged = coverChanged || lastScheme != stage.sleeve.scheme
         let trackChanged = old?.track != f.track
@@ -148,7 +149,8 @@ final class Canvas: NSView {
                 if animate && (coverChanged || backgroundChanged) { backdrop.dissolve(0.32) }
                 let resolution =
                     f.background == .artwork
-                    ? min(scale, 1800 / max(bounds.width, bounds.height)) : min(1, 384 / bounds.height)
+                    ? min(scale, CGFloat(f.resolution.coverLimit) / max(bounds.width, bounds.height))
+                    : min(1, 384 / bounds.height)
                 backdrop.paint(bounds, at: resolution) { stage.backdrop($0, layout.bounds, mode: f.background) }
             }
         }
@@ -224,7 +226,7 @@ final class Canvas: NSView {
         }
         let rect = layout.text.insetBy(dx: -18, dy: -30)
         // Bound temporary bitmap work on large Retina and external displays.
-        let resolution = f.lightweight ? min(scale, max(1, 1400 / rect.width)) : scale
+        let resolution = f.resolution.lyricScale(width: rect.width, backing: scale)
         lyric.paint(rect, at: resolution) { c in
             stage.lyrics(c, f, layout.text, scale: layout.lyricScale, overlay: layout.overlay)
         }
@@ -241,6 +243,8 @@ final class Canvas: NSView {
         if change && animate { lighting.dissolve(0.24) }
         if reset {
             halos.remove()
+            for strip in strips { strip.layer.removeFromSuperlayer() }
+            strips.removeAll(keepingCapacity: true)
             lighting.frame = bounds
             lighting.opacity = 1
             lighting.setTexture(nil)
@@ -266,7 +270,14 @@ final class Canvas: NSView {
         switch f.light {
         case .off: break
         case .pulse, .steady:
-            if reset { lighting.setTexture(stage.edgeTexture(aspect: bounds.width / bounds.height)) }
+            if reset {
+                // The pulse texture is a soft radial falloff. Reuse it through
+                // live resize instead of drawing a display-sized image per frame.
+                let quality = f.resolution
+                let height =
+                    quality == .native ? 1080 : quality == .high ? 720 : quality == .balanced ? 480 : 300
+                lighting.setTexture(stage.edgeTexture(aspect: bounds.width / bounds.height, height: height))
+            }
             let alpha = Float((f.edgeOpacity(overlay: overlay) * 255).rounded() / 255)
             if lighting.opacity != alpha { lighting.opacity = alpha }
         case .orbit, .corners:
@@ -289,9 +300,18 @@ final class Canvas: NSView {
             var current = f
             current.bands = smoothed
             let controls = self.controls
-            let resolution = min(1, (f.lightweight ? 880 : 1250) / max(bounds.width, bounds.height))
-            lighting.paint(bounds, at: resolution) { c in
-                stage.lighting(c, layout.bounds, current, overlay: layout.overlay, controls: controls)
+            if reset {
+                for region in f.light.paintRegions(in: bounds) {
+                    let layer = PaintLayer()
+                    lighting.addSublayer(layer)
+                    strips.append((layer, region))
+                }
+            }
+            let resolution = f.resolution.edgeScale(in: bounds, backing: window?.backingScaleFactor ?? 1)
+            for strip in strips {
+                strip.layer.paint(strip.rect, at: resolution) { c in
+                    stage.lighting(c, layout.bounds, current, overlay: layout.overlay, controls: controls)
+                }
             }
         }
     }

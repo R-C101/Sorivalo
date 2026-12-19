@@ -70,7 +70,7 @@ actor Music {
         _ = try execute(action.source)
     }
 
-    func artwork() -> CGImage? {
+    func artwork(maxPixels: Int) -> CGImage? {
         guard let data = try? execute(Self.artworkSource).data,
             data.count > 32,
             let source = CGImageSourceCreateWithData(data as CFData, nil)
@@ -80,7 +80,7 @@ actor Music {
         // the first draw can stall a frame when the source is a 4K cover.
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 1536,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
         ]

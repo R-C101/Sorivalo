@@ -41,7 +41,16 @@ System beats is opt-in on every launch. [Core Audio](https://developer.apple.com
 
 The HAL callback in Audio/Capture.c copies mono Float32 into a bounded single-producer/single-consumer buffer. It allocates nothing, never waits for the renderer and drops incoming visualization samples when full. A separate worker reads every 16 ms, discards stale backlog, measures bass, midrange and treble levels every 10 ms and optionally computes a Hann-windowed 2,048-point FFT for 32 bands. The three bands have independent thresholds and retrigger intervals. A continuous level envelope keeps softer passages moving between attacks. Pulse-only effects avoid the FFT. Frequent queue drops disable analysis. Audio samples stay in memory. If a device still glitches when capture starts, disable the waveform switch. Cue-driven visuals remain available.
 
-Lightweight mode defaults to 30 fps and a 576-pixel Metal target limit. Select Smooth under Settings → Performance for up to 60 fps and 960 pixels. Static layers and unchanged text are reused. Reduce Motion removes most visual movement. Capture and the GPU are independent of lyric lookup.
+Settings → Performance separates frame rate from render resolution. The defaults are 30 fps and High. Choose Smooth for up to 60 fps. Native display uses the window’s backing scale, including when moving to a different screen. Animated borders draw only the visible strips. Higher quality uses more memory and GPU time. Cover detail depends on the image Music supplies.
+
+| Resolution | 3D side | Animated border span | Artwork decode limit |
+| --- | --- | --- | --- |
+| Economy | 576 px | 960 px | 1536 px |
+| Balanced | 960 px | 1920 px | 2048 px |
+| High | 1440 px | 2880 px | 3072 px |
+| Native display | View pixels | Window pixels | 4096 px |
+
+These limits never increase the 3D canvas beyond its display size. For example, a 3840 × 2160 full-screen visualizer uses a 2160 × 2160 square for the centered object at Native display. Static layers and unchanged text are reused. Reduce Motion removes most visual movement. Capture and the GPU are independent of lyric lookup.
 
 ## Development
 

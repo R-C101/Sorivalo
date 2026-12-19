@@ -67,6 +67,8 @@ final class ListeningSession {
         state.background = p.background
         state.light = p.light
         state.brightness = p.brightness
+        if state.resolution != p.resolution, let current { loadCover(current) }
+        state.resolution = p.resolution
         state.lightweight = p.lightweight
         configureAnalyzer()
         if state.estimateWords != estimate || newSource || algorithm != p.algorithm {
@@ -176,11 +178,12 @@ final class ListeningSession {
 
     private func loadCover(_ track: Track) {
         cover?.cancel()
+        let limit = preferences.resolution.coverLimit
         cover = Task { [weak self, music] in
             for attempt in 0..<3 {
                 if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
                 guard !Task.isCancelled else { return }
-                if let image = await music.artwork() {
+                if let image = await music.artwork(maxPixels: limit) {
                     let sleeve = await Task.detached(priority: .userInitiated) { Sleeve(image) }.value
                     guard let self, !Task.isCancelled, self.current == track else { return }
                     self.onSleeve?(sleeve)
