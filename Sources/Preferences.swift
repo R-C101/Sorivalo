@@ -58,7 +58,9 @@ final class Preferences: ObservableObject {
     @Published var estimate: Bool { didSet { save(estimate, "estimate") } }
     @Published var artwork: Bool { didSet { save(artwork, "artwork") } }
     @Published var community: Bool { didSet { save(community, "community") } }
-    @Published var follow: Bool { didSet { save(follow, "followMusic") } }
+    let queue = LocalQueue()
+    @Published var source: PlaybackSource { didSet { save(source.rawValue, "source") } }
+    @Published var onlineLocal: Bool { didSet { save(onlineLocal, "onlineLocal") } }
     @Published var reduceMotion: Bool { didSet { save(reduceMotion, "reduceMotion") } }
     @Published var offset: Double = 0
     @Published var audio = false
@@ -90,7 +92,10 @@ final class Preferences: ObservableObject {
         brightness = max(0.05, min(1, defaults.double(forKey: "brightness")))
         estimate = defaults.bool(forKey: "estimate")
         artwork = defaults.bool(forKey: "artwork")
-        follow = defaults.bool(forKey: "followMusic")
+        source =
+            PlaybackSource(rawValue: defaults.string(forKey: "source") ?? "")
+            ?? (defaults.bool(forKey: "followMusic") ? .apple : .preview)
+        onlineLocal = defaults.bool(forKey: "onlineLocal")
         community = defaults.bool(forKey: "community")
         resolution = RenderResolution(rawValue: defaults.string(forKey: "resolution") ?? "") ?? .high
         lightweight = defaults.bool(forKey: "lightweight")

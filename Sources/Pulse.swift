@@ -98,7 +98,7 @@ final class OutputTap: @unchecked Sendable {
     }
     // This queue has no scheduling dependency on Core Audio. Stale data is
     // discarded after a backlog instead of catching up at the cost of playback.
-    private final class Worker {
+    final class Worker: @unchecked Sendable {
         let fifo: OpaquePointer
         let needsSpectrum = OSAllocatedUnfairLock(initialState: false)
         let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -110,7 +110,7 @@ final class OutputTap: @unchecked Sendable {
         private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: 16384)
         private let limit: Int
 
-        init?(rate: Double, tuning: OSAllocatedUnfairLock<Reactivity>) {
+        init?(rate: Double, tuning: OSAllocatedUnfairLock<Reactivity>, local: Bool = false) {
             self.tuning = tuning
             guard let fifo = RimQueueCreate() else {
                 scratch.deallocate()
@@ -119,7 +119,7 @@ final class OutputTap: @unchecked Sendable {
             self.fifo = fifo
             detector = RhythmDetector(rate: rate)
             spectrum = Spectrum(rate: rate)
-            limit = min(16384, max(2048, Int(rate * 0.06)))
+            limit = local ? 16384 : min(16384, max(2048, Int(rate * 0.06)))
             timer.schedule(deadline: .now(), repeating: .milliseconds(16), leeway: .milliseconds(2))
             timer.setEventHandler { [weak self] in self?.drain() }
             timer.resume()

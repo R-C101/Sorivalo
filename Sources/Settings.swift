@@ -86,10 +86,10 @@ private struct SettingsView: View {
 
     @ViewBuilder private var general: some View {
         Section("Playback") {
-            Picker("Source", selection: $p.follow) {
-                Text("Silent preview").tag(false)
-                Text("Apple Music").tag(true)
+            Picker("Source", selection: $p.source) {
+                ForEach(PlaybackSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
+            if p.source == .local { Button("Open audio files…") { action(.openAudio) } }
             Picker("Open Rimlight in", selection: $p.startup) {
                 ForEach(LaunchView.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -143,6 +143,7 @@ private struct SettingsView: View {
             Text(algorithmInfo).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         Section("Lyric sources") {
+            Toggle("Look up missing lyrics for local files online", isOn: $p.onlineLocal)
             Toggle("Check AMLL for extra word timing", isOn: $p.community)
             Text(
                 "LRCLIB receives song title, artist, album and duration. Enabling AMLL also sends the title and primary artist to api.amll.dev."
@@ -150,8 +151,8 @@ private struct SettingsView: View {
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Import LRC or TTML…") { action(.importFile) }
-                Button("Reload online lyrics") { action(.reload) }
-            }.disabled(!p.follow)
+                Button("Reload lyrics") { action(.reload) }
+            }.disabled(p.source == .preview)
         }
     }
 
@@ -161,11 +162,13 @@ private struct SettingsView: View {
                 p.connecting ? "Connecting to system audio…" : "Use system beats",
                 isOn: Binding(get: { p.audio }, set: { _ in action(.audio) })
             )
-            .disabled(!p.follow || p.connecting)
+            .disabled(p.source != .apple || p.connecting)
             Text(
-                p.follow
-                    ? "Analyzes all Mac audio locally. Off uses lyric cues. Capture starts off each time you launch Rimlight."
-                    : "Switch to Apple Music in General to use system beats. Preview uses a simulated rhythm."
+                p.source == .local
+                    ? "Local files drive the visuals directly. System audio capture is off."
+                    : p.source == .apple
+                        ? "Analyzes all Mac audio locally. Off uses lyric cues. Capture starts off each time you launch Rimlight."
+                        : "Switch to Apple Music in General to use system beats. Preview uses a simulated rhythm."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             SensitivityControl(value: $p.sensitivity)

@@ -71,20 +71,8 @@ actor Music {
     }
 
     func artwork(maxPixels: Int) -> CGImage? {
-        guard let data = try? execute(Self.artworkSource).data,
-            data.count > 32,
-            let source = CGImageSourceCreateWithData(data as CFData, nil)
-        else { return nil }
-
-        // Decode a bounded thumbnail here. Deferring image decompression to
-        // the first draw can stall a frame when the source is a 4K cover.
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        guard let data = try? execute(Self.artworkSource).data else { return nil }
+        return Artwork.decode(data, maxPixels: maxPixels)
     }
 
     private func execute(_ source: String) throws -> NSAppleEventDescriptor {

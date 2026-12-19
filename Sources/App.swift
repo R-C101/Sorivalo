@@ -21,6 +21,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let settings = SettingsWindow()
     private var transcript: NSPanel?
     private var monitor: Any?
+    private var pendingFiles = [URL]()
     private var now: Double { CACurrentMediaTime() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -37,6 +38,8 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.center()
         window.acceptsMouseMovedEvents = true
         canvas.installOrb(stageOrb)
+        canvas.openAudio = { [weak self] in self?.session.openFiles($0) }
+        canvas.registerForDraggedTypes([.fileURL])
 
         panel = NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -72,7 +75,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let fallback = Sleeve(Artwork.placeholder)
         session.onSleeve = { [weak self] sleeve in
             guard let self else { return }
-            var art = sleeve ?? (self.defaults.follow ? fallback : sample)
+            var art = sleeve ?? (self.defaults.source == .preview ? sample : fallback)
             art.scheme = self.defaults.colors
             self.defaults.albumPalette = art.album
             self.canvas.stage.sleeve = art
@@ -100,12 +103,20 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self, selector: #selector(motionChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         session.apply()
+        if !pendingFiles.isEmpty {
+            session.openFiles(pendingFiles)
+            pendingFiles.removeAll()
+        }
         if defaults.startup == .overlay {
             showOverlay()
         } else {
             showWindow()
             if defaults.startup == .fullScreen { window.toggleFullScreen(nil) }
         }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if window == nil { pendingFiles.append(contentsOf: urls) } else { session.openFiles(urls) }
     }
 
     @objc private func motionChanged() { session.updateMotion() }
@@ -118,7 +129,23 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
         case .fullscreen: window.toggleFullScreen(nil)
         case .overlay: showOverlay()
-        case .transport(let direction): session.transport(direction)
+        case .openAudio:
+            if panel.isVisible { showWindow() }
+            let dialog = NSOpenPanel()
+            dialog.title = "Open audio files"
+            dialog.allowedContentTypes = LocalMetadata.types
+            dialog.allowsMultipleSelection = true
+            dialog.beginSheetModal(for: NSApp.keyWindow ?? window) { [weak self] result in
+                if result == .OK { self?.session.openFiles(dialog.urls) }
+            }
+        case .file(let index): session.selectFile(index)
+        case .seek(let time): session.seekFile(time)
+        case .transport(let direction):
+            if defaults.source == .local && defaults.queue.current == nil {
+                run(.openAudio)
+            } else {
+                session.transport(direction)
+            }
         case .audio: session.toggleAudio()
         case .reload: session.reload()
         case .transcript: showTranscript()

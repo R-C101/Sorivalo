@@ -102,3 +102,14 @@ expect(
 runReactionTests()
 runPresentationTests()
 runResolutionTests()
+
+runQueueTests()
+if CommandLine.arguments.contains("--sample") {
+    let sample = URL(fileURLWithPath: "Samples/First Light.mp3")
+    try await runLocalIntegrationTests(sample)
+    try await LocalPlayer.verifyOffline(sample)
+}
+if let i = CommandLine.arguments.firstIndex(of: "--local"), i + 1 < CommandLine.arguments.count {
+    let file = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    try await LocalPlayer.verifyOffline(file)
+}

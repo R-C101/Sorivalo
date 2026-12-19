@@ -26,6 +26,20 @@ func gradient(_ colors: [Color], _ stops: [CGFloat]? = nil) -> CGGradient {
 }
 
 enum Artwork {
+    /// Decode away from the first draw, which can otherwise stall on a 4K cover.
+    static func decode(_ data: Data, maxPixels: Int) -> CGImage? {
+        guard data.count > 32, data.count <= 32_000_000,
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+        else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
     // Original landscape used only for the silent sample.
     static let landscape = bitmap(1024, 1024) { c in
         var seed: UInt64 = 7293

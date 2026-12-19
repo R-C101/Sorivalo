@@ -8,6 +8,7 @@ mkdir -p "$folder"
 ditto --norsrc Rimlight.app "$folder/Rimlight.app"
 codesign --verify --all-architectures --strict "$folder/Rimlight.app"
 cp "Quick Start.txt" "$folder/"
+ditto --norsrc Samples "$folder/Samples"
 ln -s /Applications "$folder/Applications"
 # Author the HFS filesystem without mounting a writable disk image.
 hdiutil makehybrid -o "$work/raw.dmg" "$folder" -hfs -hfs-volume-name Rimlight

@@ -16,7 +16,12 @@ final class ListeningSession {
     private var clock = PlaybackClock()
     private var original = demo
     private var community = false
-    private var live: Bool?
+    private var source: PlaybackSource?
+    private var onlineLocal = false
+    private let player = LocalPlayer()
+    private var localMetadata: Task<Void, Never>?
+    private var localOverride = false
+    private var queue: LocalQueue { preferences.queue }
     private var motionReduced = false
     private var quality = ""
     private var algorithm = WordAlgorithm.adaptive
@@ -27,6 +32,15 @@ final class ListeningSession {
 
     init(_ preferences: Preferences) {
         self.preferences = preferences
+        player.onEnded = { [weak self] in
+            guard let self, self.preferences.source == .local else { return }
+            if let next = self.queue.adjacent(1, wrap: false) {
+                self.selectFile(next)
+            } else {
+                self.updateFilePlayback()
+            }
+        }
+        player.onError = { [weak self] error in self?.fileError(error) }
         updateMotion()
     }
 
@@ -35,39 +49,52 @@ final class ListeningSession {
         polling?.cancel()
         lookup?.cancel()
         cover?.cancel()
+        localMetadata?.cancel()
+        player.stop()
         stopAudio()
     }
 
     func apply() {
         let p = preferences
-        let estimate = p.estimate || !p.follow
+        let estimate = p.estimate || p.source == .preview
         let newProvider = p.community != community
+        let changedLocalLookup = onlineLocal != p.onlineLocal
+        onlineLocal = p.onlineLocal
         community = p.community
-        let newSource = live != p.follow
+        let newSource = source != p.source
         if newSource {
             stop()
             current = nil
-            live = p.follow
+            source = p.source
             state = Frame()
             p.offset = 0
             onSleeve?(nil)
-            clock.set(0, at: now, running: !p.follow, reset: true)
-            p.playing = !p.follow
-            if p.follow {
+            clock.set(0, at: now, running: p.source == .preview, reset: true)
+            p.playing = p.source == .preview
+            switch p.source {
+            case .apple:
                 waiting("Connecting to Music…")
                 startPolling()
-            } else {
-                original = demo
+            case .local:
+                original = Score()
+                if queue.current != nil { selectFile(queue.index, play: false) } else { localIdle() }
+            case .preview: original = demo
             }
-        } else if newProvider, let current {
-            fetch(current)
+        } else if let current {
+            if p.source == .apple {
+                if newProvider { fetch(current) }
+                if state.resolution != p.resolution { loadCover(current) }
+            } else if p.source == .local
+                && (changedLocalLookup || newProvider || state.resolution != p.resolution)
+            {
+                loadFileMetadata()
+            }
         }
         state.configurePresentation(
             orb: p.orb, lyrics: p.lyrics, artwork: p.artwork, visualizerOnly: p.visualizerOnly)
         state.background = p.background
         state.light = p.light
         state.brightness = p.brightness
-        if state.resolution != p.resolution, let current { loadCover(current) }
         state.resolution = p.resolution
         state.lightweight = p.lightweight
         configureAnalyzer()
@@ -84,7 +111,7 @@ final class ListeningSession {
         quality = state.score.quality
         preferences.transcript = raw.plain
         let origin = raw.source.isEmpty ? "" : raw.source + " · "
-        preferences.timing = preferences.follow ? origin + quality : "Preview · simulated timing"
+        preferences.timing = preferences.source == .preview ? "Preview · simulated timing" : origin + quality
     }
 
     private func waiting(_ message: String) {
@@ -101,7 +128,12 @@ final class ListeningSession {
     }
 
     func reload() {
-        guard preferences.follow else { return }
+        if preferences.source == .local {
+            localOverride = false
+            loadFileMetadata()
+            return
+        }
+        guard preferences.source == .apple else { return }
         if let current {
             fetch(current)
             loadCover(current)
@@ -159,19 +191,28 @@ final class ListeningSession {
     }
 
     private func fetch(_ track: Track) {
+        guard preferences.source == .apple || (preferences.source == .local && onlineLocal) else { return }
         lookup?.cancel()
         state.message = state.score.cues.isEmpty ? "Looking up lyrics…" : ""
         lookup = Task { [weak self, community] in
             do {
                 let score = try await Lyrics.fetch(track, useAMLL: community)
                 guard let self, !Task.isCancelled, self.current == track else { return }
+                if self.preferences.source == .local && score.cues.isEmpty {
+                    self.showLocalLyrics(self.original)
+                    return
+                }
                 self.display(score)
                 self.state.message =
                     score.cues.isEmpty
                     ? (score.plain.isEmpty ? "No synced lyrics" : "Untimed lyrics · Open transcript") : ""
             } catch {
                 guard let self, !Task.isCancelled, self.current == track else { return }
-                if self.state.score.cues.isEmpty { self.state.message = "Lyrics offline · ⌘R to retry" }
+                if self.preferences.source == .local {
+                    self.showLocalLyrics(self.original)
+                } else if self.state.score.cues.isEmpty {
+                    self.state.message = "Lyrics offline · ⌘R to retry"
+                }
             }
         }
     }
@@ -195,23 +236,23 @@ final class ListeningSession {
 
     func importLyrics(_ url: URL) {
         guard let track = current else {
-            onError?("Choose a song first", "Play the matching track in Music before importing a lyric file.")
+            onError?("Choose a song first", "Open a local file or play the matching song in Music first.")
             return
         }
         lookup?.cancel()
+        if preferences.source == .local { localOverride = true }
         lookup = Task { [weak self] in
-            let score = await Task.detached { () -> Score? in
-                guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 2_000_000,
-                    let data = try? Data(contentsOf: url)
-                else { return nil }
-                if url.pathExtension.lowercased() == "ttml" { return Score.ttml(data) }
-                guard let text = String(data: data, encoding: .utf8) else { return nil }
-                return Score.lrc(text, duration: track.duration)
+            let score = await Task.detached {
+                LocalMetadata.timedLyrics(at: url, duration: track.duration)
             }.value
-            guard let self, !Task.isCancelled, self.current == track else { return }
+            guard let self, !Task.isCancelled else { return }
             guard var score, !score.cues.isEmpty else {
                 self.onError?("No timed lyrics found", "Use a UTF-8 LRC or TTML file smaller than 2 MB.")
-                if self.state.score.cues.isEmpty { self.fetch(track) }
+                if self.preferences.source == .local {
+                    self.reload()
+                } else if self.state.score.cues.isEmpty {
+                    self.fetch(track)
+                }
                 return
             }
             score.source = "Local file"
@@ -221,7 +262,11 @@ final class ListeningSession {
     }
 
     func transport(_ direction: Int) {
-        if !preferences.follow {
+        if preferences.source == .local {
+            fileTransport(direction)
+            return
+        }
+        if preferences.source == .preview {
             let position = clock.value(now).truncatingRemainder(dividingBy: 20)
             let target = (position + Double(direction) * 3 + 20).truncatingRemainder(dividingBy: 20)
             clock.set(target, at: now, running: direction == 0 ? !clock.playing : clock.playing, reset: true)
@@ -231,7 +276,7 @@ final class ListeningSession {
         Task {
             do {
                 try await music.perform(direction == 0 ? .playPause : direction < 0 ? .previous : .next)
-                if preferences.follow { startPolling() }
+                if preferences.source == .apple { startPolling() }
             } catch {
                 onError?(
                     "Playback unavailable",
@@ -242,11 +287,13 @@ final class ListeningSession {
 
     private func configureAnalyzer() {
         tap.setSensitivity(preferences.sensitivity)
+        player.setSensitivity(preferences.sensitivity)
         // Only modes that draw individual bands need a Fourier transform.
         switch preferences.light {
         case .bars, .strips, .wave, .meter, .stars, .glass: tap.spectrumEnabled = true
         default: tap.spectrumEnabled = state.orb != .off || state.lyrics == .chimes
         }
+        player.spectrumEnabled = tap.spectrumEnabled
     }
 
     private func stopAudio() {
@@ -257,7 +304,7 @@ final class ListeningSession {
     }
 
     func toggleAudio() {
-        guard preferences.follow, !preferences.connecting else { return }
+        guard preferences.source == .apple, !preferences.connecting else { return }
         if preferences.audio {
             stopAudio()
             return
@@ -281,41 +328,176 @@ final class ListeningSession {
 
     func frame(at t: Double) -> Frame {
         let p = preferences
-        state.position = p.follow ? clock.value(t) : clock.value(t).truncatingRemainder(dividingBy: 20)
-        state.offset = p.offset - (p.follow ? p.delay : 0)
-        let sample = p.audio ? tap.reading : OutputTap.Reading()
+        let local = p.source == .local
+        if local {
+            updateFilePlayback()
+        } else {
+            state.position =
+                p.source == .apple ? clock.value(t) : clock.value(t).truncatingRemainder(dividingBy: 20)
+        }
+        let playing = local ? player.playing : clock.playing
+        state.offset = p.offset - (p.source == .preview ? 0 : p.delay)
+        let sample = local ? player.reading : (p.audio ? tap.reading : OutputTap.Reading())
         if sample.drops > 12 && p.audio {
             stopAudio()
             onError?(
                 "Switched to lyric lighting",
                 "Audio analysis fell behind. Rimlight stopped capturing system audio to reduce load.")
         }
-        let signal = p.audio && t - sample.signal < 0.5
+        let signal = (local || p.audio) && t - sample.signal < 0.5
         let tuning = Reactivity(p.sensitivity)
         let response: Double
-        if !clock.playing {
+        if !playing {
+            response = 0
+        } else if local && !signal {
             response = 0
         } else if signal {
             response = sample.rhythm.response(at: t, decay: p.decay.rate)
         } else {
             let elapsed =
-                p.follow
+                p.source == .apple
                 ? state.position + state.offset - (state.cue?.start ?? -100)
                 : state.position.truncatingRemainder(dividingBy: 0.5)
             response = exp(-max(0, elapsed) * p.decay.rate)
         }
         state.pulse = tuning.pulse(response)
-        if tap.spectrumEnabled && clock.playing {
+        if tap.spectrumEnabled && playing && (!local || signal) {
             state.updateBands(signal ? sample.levels : nil, tuning: tuning)
         } else {
             state.bands = .zero
         }
         state.reduced = motionReduced || p.reduceMotion
         let mode =
-            !p.follow
-            ? "Simulated beats" : signal ? "System beats" : p.audio ? "No audio signal" : "Lyric pulse"
+            local
+            ? "File audio"
+            : p.source == .preview
+                ? "Simulated beats" : signal ? "System beats" : p.audio ? "No audio signal" : "Lyric pulse"
         let shift = abs(state.offset) > 0.005 ? String(format: "   %+.2f s", state.offset) : ""
         state.status = (state.score.cues.isEmpty ? "" : quality + shift + "   ·   ") + mode
         return state
+    }
+}
+
+extension ListeningSession {
+    func openFiles(_ urls: [URL], autoplay: Bool = true) {
+        guard urls.contains(where: LocalMetadata.accepts) else {
+            onError?("Unsupported audio", "Choose an MP3, M4A, AAC, WAV, AIFF, FLAC or CAF file.")
+            return
+        }
+        queue.replace(urls)
+        if preferences.source == .local {
+            selectFile(0, play: autoplay)
+        } else {
+            preferences.source = .local
+            if autoplay && current != nil { fileTransport(0) }
+        }
+    }
+
+    private func localIdle() {
+        state.track = Track(name: "Local files", artist: "Rimlight", album: "", duration: 0)
+        state.source = "Local files"
+        state.message = "Drop audio here or press ⌘L"
+        preferences.playing = false
+        display(Score())
+    }
+
+    func selectFile(_ index: Int, play: Bool = true) {
+        guard preferences.source == .local, queue.urls.indices.contains(index) else { return }
+        localMetadata?.cancel()
+        lookup?.cancel()
+        localOverride = false
+        queue.select(index)
+        let url = queue.urls[index]
+        preferences.offset = 0
+        onSleeve?(nil)
+        do {
+            let duration = try player.load(url)
+            let track = Track(
+                name: url.deletingPathExtension().lastPathComponent, artist: "", album: "", duration: duration)
+            queue.duration = duration
+            current = track
+            state.track = track
+            state.position = 0
+            display(Score())
+            state.message = ""
+            loadFileMetadata()
+            if play { try player.play() }
+            preferences.playing = player.playing
+        } catch {
+            if queue.duration == 0 {
+                player.stop()
+                current = nil
+                localIdle()
+                state.message = "Couldn’t open this file"
+            }
+            fileError(error)
+        }
+    }
+
+    private func showLocalLyrics(_ lyrics: Score) {
+        display(lyrics)
+        state.message =
+            lyrics.cues.isEmpty
+            ? (lyrics.plain.isEmpty ? "Add timed lyrics with ⌘O" : "Untimed lyrics · Open transcript") : ""
+    }
+
+    private func loadFileMetadata() {
+        localMetadata?.cancel()
+        guard let url = queue.current, queue.duration > 0 else { return }
+        if !localOverride { lookup?.cancel() }
+        let duration = queue.duration
+        let limit = preferences.resolution.coverLimit
+        localMetadata = Task { [weak self] in
+            let metadata = await LocalMetadata.read(url, duration: duration, limit: limit)
+            guard !Task.isCancelled, let self, self.preferences.source == .local, self.queue.current == url
+            else { return }
+            self.current = metadata.track
+            self.state.track = metadata.track
+            self.onSleeve?(metadata.sleeve)
+            guard !self.localOverride else { return }
+            self.showLocalLyrics(metadata.lyrics)
+            if self.onlineLocal && metadata.lyrics.cues.isEmpty && !metadata.track.artist.isEmpty {
+                self.fetch(metadata.track)
+            }
+        }
+    }
+
+    private func fileError(_ error: Error) {
+        preferences.playing = player.playing
+        onError?("Local playback", error.localizedDescription)
+    }
+
+    func seekFile(_ time: Double) {
+        guard preferences.source == .local, current != nil else { return }
+        do {
+            try player.seek(to: time)
+            queue.position = player.position
+        } catch { fileError(error) }
+    }
+
+    private func fileTransport(_ direction: Int) {
+        if direction != 0, let target = queue.adjacent(direction, wrap: true) {
+            selectFile(target)
+            return
+        }
+        guard current != nil else { return }
+        do {
+            if player.playing {
+                player.pause()
+            } else {
+                try player.play()
+            }
+            preferences.playing = player.playing
+        } catch { fileError(error) }
+    }
+
+    private func updateFilePlayback() {
+        state.position = player.position
+        if abs(queue.position - state.position) >= 0.2 || (!player.playing && queue.position != state.position)
+        {
+            queue.position = state.position
+        }
+        if preferences.playing != player.playing { preferences.playing = player.playing }
+        state.source = player.playing ? "Local files" : "Local files paused"
     }
 }

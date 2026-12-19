@@ -37,6 +37,18 @@ int main(void) {
     input.mBuffers[0] = (AudioBuffer){1,sizeof(samples),samples};
     float scratch[16384];
     assert(RimQueueRead(queue,scratch,16384) == 0);
+    AudioBufferList *stereo = calloc(1,sizeof(AudioBufferList) + sizeof(AudioBuffer));
+    float left[] = {0.5f,-0.5f,0.25f}, right[] = {-0.5f,0.25f,0.75f};
+    stereo->mNumberBuffers = 2;
+    stereo->mBuffers[0] = (AudioBuffer){1,sizeof(left),left};
+    stereo->mBuffers[1] = (AudioBuffer){1,sizeof(right),right};
+    RimQueueWritePCM(queue,stereo,4);
+    assert(RimQueueRead(queue,scratch,3) == 0);
+    RimQueueWritePCM(queue,stereo,3);
+    assert(RimQueueRead(queue,scratch,3) == 3);
+    assert(scratch[0] == 0 && scratch[1] == -0.125f && scratch[2] == 0.5f);
+    free(stereo);
+    puts("OK  local stereo downmix and short buffer validation");
     for (unsigned n=0;n<33;n++) push();
     assert(RimQueueDrops(queue) == 1);
     assert(RimQueueRead(queue,scratch,16384) == 16384);

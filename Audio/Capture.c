@@ -34,20 +34,33 @@ OSStatus RimCapture(AudioObjectID device, const AudioTimeStamp *now,
     if (!input || !input->mNumberBuffers || !context) return noErr;
     const AudioBuffer *b = &input->mBuffers[0];
     if (!b->mData || !b->mDataByteSize || b->mNumberChannels != 1) return noErr;
-    RimQueue *q = context;
-    const uint32_t n = b->mDataByteSize / sizeof(float);
+    RimQueueWritePCM(context, input, b->mDataByteSize / sizeof(float));
+    return noErr;
+}
+
+void RimQueueWritePCM(RimQueue *q, const AudioBufferList *input, uint32_t n) {
+    if (!n || !input->mNumberBuffers) return;
+    const AudioBuffer *left = &input->mBuffers[0];
+    const AudioBuffer *right = input->mNumberBuffers > 1 ? &input->mBuffers[1] : NULL;
+    if (left->mNumberChannels != 1 || !left->mData || n > left->mDataByteSize / sizeof(float)) return;
+    if (right && (right->mNumberChannels != 1 || !right->mData || n > right->mDataByteSize / sizeof(float))) return;
     const uint32_t w = atomic_load_explicit(&q->write, memory_order_relaxed);
     const uint32_t r = atomic_load_explicit(&q->read, memory_order_acquire);
     if (n > capacity - (w - r)) {
         atomic_fetch_add_explicit(&q->drops, 1, memory_order_relaxed);
-        return noErr;
+        return;
     }
-    const uint32_t start = w & mask;
-    const uint32_t first = n < capacity - start ? n : capacity - start;
-    memcpy(q->samples + start, b->mData, first * sizeof(float));
-    if (first < n) memcpy(q->samples, (const float *)b->mData + first, (n - first) * sizeof(float));
+    const float *a = left->mData;
+    if (right) {
+        const float *b = right->mData;
+        for (uint32_t i = 0; i < n; i++) q->samples[(w+i)&mask] = 0.5f * (a[i] + b[i]);
+    } else {
+        const uint32_t start = w & mask;
+        const uint32_t first = n < capacity - start ? n : capacity - start;
+        memcpy(q->samples + start, a, first * sizeof(float));
+        if (first < n) memcpy(q->samples, a + first, (n - first) * sizeof(float));
+    }
     atomic_store_explicit(&q->write, w + n, memory_order_release);
-    return noErr;
 }
 
 uint32_t RimQueueRead(RimQueue *q, float *out, uint32_t maximum) {

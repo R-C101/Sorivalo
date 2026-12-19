@@ -4,6 +4,9 @@ import SwiftUI
 enum Command {
     case settings, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
+    case openAudio
+    case file(Int)
+    case seek(Double)
 }
 
 struct BackgroundPicker: View {
@@ -68,54 +71,67 @@ struct ControlBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 16) {
-            Menu {
-                Button("Apple Music") { p.follow = true }
-                Button("Silent preview") { p.follow = false }
-            } label: {
-                Label(
-                    p.follow ? "Apple Music" : "Preview",
-                    systemImage: p.follow ? "music.note" : "play.rectangle"
-                )
-                .font(.system(size: 13, weight: .semibold))
+        VStack(spacing: 5) {
+            if p.source == .local { FileScrubber(queue: p.queue, action: action) }
+            HStack(spacing: 16) {
+                Menu {
+                    Button("Apple Music") { p.source = .apple }
+                    Button("Open local files…") { action(.openAudio) }
+                    if p.source != .local && p.queue.current != nil {
+                        Button("Return to local queue") { p.source = .local }
+                    }
+                    Button("Silent preview") { p.source = .preview }
+                } label: {
+                    Label(p.source.rawValue, systemImage: p.source.symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                Divider().frame(height: 19)
+                HStack(spacing: 13) {
+                    icon(
+                        "backward.fill", p.source != .preview ? "Previous track" : "Back 3 seconds",
+                        .transport(-1))
+                    icon(
+                        p.playing ? "pause.fill" : "play.fill", p.playing ? "Pause" : "Play", .transport(0),
+                        size: 19)
+                    icon(
+                        "forward.fill", p.source != .preview ? "Next track" : "Forward 3 seconds", .transport(1)
+                    )
+                }
+                Divider().frame(height: 19)
+                HStack(spacing: 4) {
+                    option(.type, "textformat")
+                    option(.border, "rays")
+                    option(.orb, "cube")
+                    option(.sync, "timer")
+                }
+                if !p.transcript.isEmpty {
+                    icon("text.alignleft", "Read transcript", .transcript)
+                }
+                Divider().frame(height: 19)
+                if p.source == .local {
+                    QueueMenu(queue: p.queue, action: action)
+                } else {
+                    Button {
+                        action(.audio)
+                    } label: {
+                        Image(systemName: "waveform").font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(p.audio ? SwiftUI.Color.green : SwiftUI.Color.primary)
+                            .frame(width: 24, height: 30)
+                    }
+                    .disabled(p.source != .apple || p.connecting).help("Analyze system audio for beat lighting")
+                    .accessibilityLabel(p.audio ? "Disable system beats" : "Enable system beats")
+                }
+                icon("gearshape", "Settings…", .settings)
+                icon("macwindow.on.rectangle", "Desktop overlay", .overlay)
+                icon("arrow.up.left.and.arrow.down.right", "Full screen", .fullscreen)
             }
-            .menuStyle(.borderlessButton).fixedSize()
-            Divider().frame(height: 19)
-            HStack(spacing: 13) {
-                icon("backward.fill", p.follow ? "Previous track" : "Back 3 seconds", .transport(-1))
-                icon(
-                    p.playing ? "pause.fill" : "play.fill", p.playing ? "Pause" : "Play", .transport(0),
-                    size: 19)
-                icon("forward.fill", p.follow ? "Next track" : "Forward 3 seconds", .transport(1))
-            }
-            Divider().frame(height: 19)
-            HStack(spacing: 4) {
-                option(.type, "textformat")
-                option(.border, "rays")
-                option(.orb, "cube")
-                option(.sync, "timer")
-            }
-            if !p.transcript.isEmpty {
-                icon("text.alignleft", "Read transcript", .transcript)
-            }
-            Divider().frame(height: 19)
-            Button {
-                action(.audio)
-            } label: {
-                Image(systemName: "waveform").font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(p.audio ? SwiftUI.Color.green : SwiftUI.Color.primary)
-                    .frame(width: 24, height: 30)
-            }
-            .disabled(!p.follow || p.connecting).help("Analyze system audio for beat lighting")
-            .accessibilityLabel(p.audio ? "Disable system beats" : "Enable system beats")
-            icon("gearshape", "Settings…", .settings)
-            icon("macwindow.on.rectangle", "Desktop overlay", .overlay)
-            icon("arrow.up.left.and.arrow.down.right", "Full screen", .fullscreen)
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20).frame(height: 48)
+            .background(.black.opacity(0.52), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .padding(.horizontal, 20).frame(height: 48)
-        .background(.black.opacity(0.52), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .preferredColorScheme(.dark)
         .popover(item: $opened, arrowEdge: .top) { initialPage in
             Studio(p: p, selected: initialPage) { command in
@@ -188,8 +204,14 @@ private struct Studio: View {
                 BackgroundPicker(selection: $p.background)
                 PalettePicker(p: p)
                 SensitivityControl(value: $p.sensitivity)
-                Text(p.audio ? "Using system audio" : p.follow ? "Following lyric cues" : "Simulated beats")
-                    .foregroundStyle(.secondary)
+                Text(
+                    p.source == .local
+                        ? "Following local audio"
+                        : p.audio
+                            ? "Using system audio"
+                            : p.source == .apple ? "Following lyric cues" : "Simulated beats"
+                )
+                .foregroundStyle(.secondary)
             case .orb:
                 gallery(
                     Orb.allCases, selection: Binding(get: { p.visibleOrb }, set: p.chooseOrb),
@@ -229,7 +251,7 @@ private struct Studio: View {
                     Button("Import LRC or TTML…") { action(.importFile) }
                     Button("Reload lyrics") { action(.reload) }
                     if !p.transcript.isEmpty { Button("Transcript") { action(.transcript) } }
-                }.disabled(!p.follow)
+                }.disabled(p.source == .preview)
             }
         }.frame(width: 430, alignment: .leading).padding(18)
     }

@@ -32,11 +32,13 @@ final class Commands: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         for i in menu.items {
             if let check = checks[i] { i.state = check() ? .on : .off }
-            if i.title == "System Beats" { i.isEnabled = p.follow }
+            if i.title == "System Beats" { i.isEnabled = p.source == .apple && !p.connecting }
         }
     }
     private func playback(_ menu: NSMenu) {
-        item(menu, "Follow Apple Music", checked: { [p] in p.follow }) { [p] in p.follow.toggle() }
+        item(menu, "Apple Music", checked: { [p] in p.source == .apple }) { [p] in p.source = .apple }
+        item(menu, "Open Local Files…") { [weak owner] in owner?.run(.openAudio) }
+        item(menu, "Silent Preview", checked: { [p] in p.source == .preview }) { [p] in p.source = .preview }
         item(menu, "System Beats", checked: { [p] in p.audio }) { [session] in session.toggleAudio() }
         item(menu, "Previous") { [session] in session.transport(-1) }
         item(menu, "Play / Pause", " ") { [session] in session.transport(0) }
@@ -86,6 +88,7 @@ final class Commands: NSObject, NSMenuDelegate {
         app.addItem(.separator())
         item(app, "Quit Rimlight", "q") { NSApp.terminate(nil) }
         let file = submenu(main, "File")
+        item(file, "Open Audio Files…", "l") { [weak owner] in owner?.run(.openAudio) }
         file.addItem(
             withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         playback(submenu(main, "Playback"))

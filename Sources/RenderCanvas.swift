@@ -44,6 +44,26 @@ private final class LayerHost: NSView {
 }
 
 final class Canvas: NSView {
+    var openAudio: (([URL]) -> Void)?
+
+    private func files(_ sender: NSDraggingInfo) -> [URL] {
+        let urls =
+            sender.draggingPasteboard.readObjects(
+                forClasses: [NSURL.self],
+                options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.filter(LocalMetadata.accepts)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        files(sender).isEmpty ? [] : .copy
+    }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = files(sender)
+        guard let openAudio, !urls.isEmpty else { return false }
+        openAudio(urls)
+        return true
+    }
+
     let stage = Stage()
     var frameState = Frame() { didSet { updateLayersForPlayback() } }
     var overlay = false { didSet { needsLayout = true } }

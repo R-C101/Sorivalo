@@ -1,8 +1,19 @@
 # Rimlight for macOS
 
-A free Apple Music companion for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
+A free local music player and Apple Music companion for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
 
 ![Fifteen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
+
+## Local files
+
+Open Rimlight and press Command-L, drag audio files onto the window, or choose Rimlight from Finder’s Open With menu. Opening several files makes a play queue. The previous and next controls wrap on a manual press. Playback stops at the end of the last track. The queue lives only in memory. Switching away stops the local player. Returning to local files prepares the selected song paused. Music and other external players keep their own playback state.
+
+Try [First Light](Samples/First%20Light.mp3) with its [timed visual poem](Samples/First%20Light.lrc) in the same folder. The 12-second instrumental, artwork and words were made for this demo. The text is synchronized to the arrangement.
+
+- The file picker accepts MP3, M4A, AAC, WAV, AIFF, FLAC and CAF. Codec support depends on the Mac and the file must be unprotected.
+- Local audio goes from AVAudioPlayerNode through a mixer. A copy of the decoded samples feeds the visualizer. This mode requires neither Music automation nor system audio recording permission.
+- For a file named Song.mp3, Rimlight checks Song.ttml and Song.lrc before embedded lyrics. It reads album art from the tags, then checks cover.jpg, cover.png and folder.jpg next to the audio file.
+- Online lookup for local music is optional and defaults to off. When enabled under Settings → Lyrics, missing synchronized lyrics can be requested using title, artist, album and duration. If the title tag is blank, the file’s base name serves as the title. Audio and folder paths stay local.
 
 ## Controls
 
@@ -62,10 +73,12 @@ With Xcode selected, from the project directory run
 open Rimlight.app
 ```
 
+Run `./test.sh --sample` from a normal Mac terminal for the local playback integration test. This uses manual rendering to memory with Apple’s installed audio components. It produces no speaker output. Use `./test.sh --local /path/to/song.mp3` for an additional non-silent track over two seconds long.
+
 The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session where Music's scripting dictionary is available.
 
 - App, Commands, Settings and Controls own windows, the menu bar and the SwiftUI popover. Preferences maintains shared state and persists customization.
-- Session owns playback polling, cancellation and source changes. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
+- Session owns playback polling, cancellation and source changes. LocalPlayer manages the audio graph. LocalFiles handles metadata, file selection and queue state. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
 - Stage, Presentation and Render files share layout and layer composition. Palette samples colors on artwork changes. Typography, Lighting and Orb files draw individual scenes. OrbShader contains the Metal source. OrbFallback provides a software path.
 - Pulse, Rhythm, Spectrum and Audio/Capture handle system audio separately from the display link.
 
