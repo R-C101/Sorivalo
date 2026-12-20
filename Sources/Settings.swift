@@ -18,8 +18,8 @@ final class SettingsWindow {
     private let selection = SettingsSelection()
     func hide() { window?.orderOut(nil) }
 
-    func show(_ preferences: Preferences, visuals: Bool = false, action: @escaping (Command) -> Void) {
-        if visuals { selection.tab = .visuals }
+    func show(_ preferences: Preferences, tab: SettingsTab? = nil, action: @escaping (Command) -> Void) {
+        if let tab { selection.tab = tab }
         if window == nil {
             let settings = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 590, height: 558),
@@ -39,36 +39,39 @@ final class SettingsWindow {
     }
 }
 
+enum SettingsTab: String, CaseIterable {
+    case general = "General"
+    case visuals = "Visuals"
+    case lyrics = "Lyrics"
+    case audio = "Audio"
+    case performance = "Performance"
+    case support = "Support"
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape"
+        case .visuals: return "photo.on.rectangle"
+        case .lyrics: return "quote.bubble"
+        case .audio: return "waveform"
+        case .performance: return "speedometer"
+        case .support: return "questionmark.circle"
+        }
+    }
+}
+
 private final class SettingsSelection: ObservableObject {
-    @Published var tab = SettingsView.Tab.general
+    @Published var tab = SettingsTab.general
 }
 
 private struct SettingsView: View {
     @ObservedObject var p: Preferences
     let action: (Command) -> Void
-    enum Tab: String, CaseIterable {
-        case general = "General"
-        case visuals = "Visuals"
-        case lyrics = "Lyrics"
-        case audio = "Audio"
-        case performance = "Performance"
-        var symbol: String {
-            switch self {
-            case .general: return "gearshape"
-            case .visuals: return "photo.on.rectangle"
-            case .lyrics: return "quote.bubble"
-            case .audio: return "waveform"
-            case .performance: return "speedometer"
-            }
-        }
-    }
     @ObservedObject var selection: SettingsSelection
-    private var tab: Tab { selection.tab }
+    private var tab: SettingsTab { selection.tab }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 7) {
-                ForEach(Tab.allCases, id: \.self) { page in
+                ForEach(SettingsTab.allCases, id: \.self) { page in
                     Button {
                         selection.tab = page
                     } label: {
@@ -78,7 +81,7 @@ private struct SettingsView: View {
                             Text(page.rawValue).font(.system(size: 12, weight: .medium))
                         }
                         .foregroundStyle(page == tab ? SwiftUI.Color.accentColor : .secondary)
-                        .frame(width: 103, height: 56)
+                        .frame(width: 89, height: 56)
                         .background(
                             .white.opacity(page == tab ? 0.075 : 0), in: RoundedRectangle(cornerRadius: 10)
                         )
@@ -95,6 +98,7 @@ private struct SettingsView: View {
                 case .lyrics: lyrics
                 case .audio: audio
                 case .performance: performance
+                case .support: SupportView(links: .current, action: action)
                 }
             }
             .formStyle(.grouped)
@@ -111,7 +115,8 @@ private struct SettingsView: View {
             if p.transportBlocked {
                 musicPermission
             } else if p.source == .spotify {
-                hint("Play a song in the Spotify desktop app on this Mac. Rimlight can’t follow the web player.")
+                hint(
+                    "Play a song in the Spotify desktop app on this Mac. Rimlight can’t follow the web player.")
             }
             HStack {
                 Button("Music library…") { action(.library) }

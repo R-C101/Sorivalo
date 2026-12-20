@@ -1,5 +1,7 @@
 # Rimlight for macOS
 
+By Rishit Chugh
+
 A free local music player and companion for Apple Music and Spotify for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
 
 ![Seventeen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
@@ -110,6 +112,16 @@ The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external pa
 - Pulse, Rhythm, Spectrum and Audio/Capture handle system audio separately from the display link.
 
 Tests use generated cues and tones. Capture tests exercise buffer wraparound, a stalled reader and concurrent handoff. Their timings describe memory copies on the test machine, not end-to-end latency. Before release test live playback through the intended speakers, headphones and Bluetooth devices, denied permissions, external displays, full screen and seeking.
+
+## Storage and resource lifetime
+
+Rimlight persists preferences and selected music folders. The queue and search index live in memory. Network requests use an ephemeral session with response caching, cookie storage and saved credentials disabled. Streaming caps are 32 MB per Spotify cover and under 8 MB per lyric response. Covers decode one at a time. The active song and visible layers keep the data needed to draw them. Switching views discards the inactive canvas’s frame, display buffers and old cover reference. Turning off 3D releases the Metal view’s drawable resources.
+
+Run `./test.sh --metal` for the offscreen canvas lifetime checks, including 64 cover replacements. These tests cover object retention in the tested paths. They do not measure long-session memory under every display or audio configuration. Packaging scripts remove their own temporary directories on exit. The compiler cache, diagnostics and staged app in `.build` belong to the development workspace and stay outside the distributed app.
+
+## Support and credits
+
+Open **Rimlight → Support and Credits** or **Settings → Support**. The guide ships in the app. There are no automatic requests for ratings or financial support. After publication, set `RimlightRepositoryURL` and `RimlightSupportURL` in Info.plist before building. The first accepts a public GitHub repository URL, the second a public GitHub Sponsors or Buy Me a Coffee profile. Empty values keep the corresponding buttons hidden. Never embed account numbers or credentials.
 
 ## Sharing
 

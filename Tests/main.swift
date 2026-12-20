@@ -112,6 +112,7 @@ runResolutionTests()
 
 testStyles()
 testPermissions()
+testProjectLinks()
 try await testDownloads()
 try testSpotify()
 if CommandLine.arguments.contains("--spotify-live") { try await testSpotifyPlayback() }

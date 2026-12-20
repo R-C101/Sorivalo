@@ -19,9 +19,12 @@
     <key>CFBundleIconFile</key><string>Rimlight</string>
     <key>CFBundleIdentifier</key><string>local.rishit.Rimlight</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.9</string>
-    <key>CFBundleVersion</key><string>10</string>
+    <key>CFBundleShortVersionString</key><string>0.9.1</string>
+    <key>CFBundleVersion</key><string>11</string>
     <key>LSMinimumSystemVersion</key><string>14.2</string>
+    <key>NSHumanReadableCopyright</key><string>By Rishit Chugh</string>
+    <key>RimlightRepositoryURL</key><string></string>
+    <key>RimlightSupportURL</key><string></string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key><string>Read the current song, position and artwork and control playback in Music or Spotify. Song title, artist, album and duration are sent to LRCLIB to find timed lyrics.</string>
     <key>NSAudioCaptureUsageDescription</key><string>Analyze levels and frequencies from all Mac audio to animate the edges of your screen. Audio stays in memory and is never saved or uploaded.</string>

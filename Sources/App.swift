@@ -224,7 +224,8 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         "Open \(source.appName) and check Rimlight in Privacy & Security → Automation.")
                 }
             }
-        case .visualSettings: settings.show(defaults, visuals: true) { [weak self] in self?.run($0) }
+        case .support: settings.show(defaults, tab: .support) { [weak self] in self?.run($0) }
+        case .visualSettings: settings.show(defaults, tab: .visuals) { [weak self] in self?.run($0) }
         case .settings: settings.show(defaults) { [weak self] in self?.run($0) }
         case .fullVisualizer:
             if panel.isVisible { showWindow() }

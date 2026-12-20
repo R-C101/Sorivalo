@@ -311,7 +311,10 @@ private struct ScenePreview: View {
                 }
             }
             VStack {
-                Text("Rimlight").font(.custom("AvenirNext-Bold", size: 25))
+                VStack(spacing: 0) {
+                    Text("Rimlight").font(.custom("AvenirNext-Bold", size: 25))
+                    Text("By Rishit Chugh").font(.system(size: 12, weight: .medium))
+                }
                 Spacer()
                 Label("Silent preview", systemImage: "speaker.slash.fill")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8))

@@ -102,6 +102,9 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let main = NSMenu()
         let status = NSMenu()
         let app = submenu(main, "Rimlight")
+        item(app, "About Rimlight") { NSApp.orderFrontStandardAboutPanel(nil) }
+        item(app, "Support and Credits…") { [weak owner] in owner?.run(.support) }
+        app.addItem(.separator())
         item(app, "Settings…", ",") { [weak owner] in owner?.run(.settings) }
         app.addItem(.separator())
         item(app, "Quit Rimlight", "q") { NSApp.terminate(nil) }
@@ -134,6 +137,7 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
         playback(status)
         status.addItem(.separator())
         item(status, "Settings…") { [weak owner] in owner?.run(.settings) }
+        item(status, "Support and Credits…") { [weak owner] in owner?.run(.support) }
         item(status, "Quit Rimlight") { NSApp.terminate(nil) }
         icon.menu = status
     }

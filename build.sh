@@ -5,6 +5,7 @@ mkdir -p .build/modules
 app=".build/release/Rimlight.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/Info.plist"
+cp "Quick Start.txt" "$app/Contents/Resources/"
 build_slice() {
     xcrun clang -target "$1-apple-macos14.2" -std=c11 -O3 -c Audio/Capture.c -o ".build/Capture-$1.o"
     xcrun swiftc -import-objc-header Audio/Capture.h ".build/Capture-$1.o" -O -whole-module-optimization -target "$1-apple-macos14.2" -module-cache-path .build/modules Sources/*.swift -o ".build/Rimlight-$1"

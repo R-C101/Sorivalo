@@ -2,7 +2,7 @@ import SwiftUI
 
 /// All controls and menu shortcuts mutate the same session and preferences.
 enum Command {
-    case settings, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
+    case settings, support, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
     case setup, retryAudio, retryMusic
     case visualSettings, library, addFolders, openAudio

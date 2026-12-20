@@ -1,4 +1,5 @@
-Rimlight 0.9 for Mac
+Rimlight 0.9.1 for Mac
+By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
 Open Rimlight.app. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
@@ -46,7 +47,10 @@ Press Command-comma or click the gear. Changes apply immediately.
 • Audio controls system beats, sensitivity, pulse decay and a global lyric delay for wireless speakers or headphones. The player’s Timing slider adjusts just the current song.
 • Performance controls frame rate and resolution separately. High at 30 fps is the default. For maximum sharpness on a 4K screen, choose Native display. If playback stutters, try Balanced or Economy. The one-click fallback uses Economy at 30 fps and stops capture.
 
+• Support includes credits, the Quick Start guide and a shortcut to run setup again. You can also open it from the Rimlight menu.
+
 Privacy
+Rimlight keeps your settings and chosen library folders on this Mac. It keeps no downloaded cover or lyrics collection.
 For Apple Music, Spotify and optional online lookup for local files, the app sends title, artist, album and duration to LRCLIB to find lyrics. Spotify covers load from Spotify’s image servers. Optional AMLL lookup also sends title and primary artist to api.amll.dev. System beats analyzes all Mac output in memory, including other apps. Audio is never saved or uploaded. No microphone is used. System beats starts off after relaunch. Permissions are under System Settings → Privacy & Security → Automation and Screen & System Audio Recording.
 
 This free development build has a local signature. It has not been notarized by Apple. macOS can block downloaded copies. Use only trusted software.
