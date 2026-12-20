@@ -194,13 +194,13 @@ final class Canvas: NSView {
         }
         if animate && artChanged { lighting.dissolve(0.32) }
         updateLighting(layout, frame: f, refresh: resize || artChanged, animate: animate, now: now)
+        let field = layout.field(for: f, controls: controls)
         let orbChanged = old?.orb != f.orb
         if f.orb != .off && (resize || orbChanged || old?.lyrics != f.lyrics) {
-            let art = f.showArtwork ? layout.art : layout.visualizerFrame(controls: controls)
-            if !art.isEmpty { orb.frame = art.integral }
+            if !field.rect.isEmpty { orb.frame = field.rect }
             orb.alphaValue = (!f.showArtwork && f.lyrics != .off) ? 0.54 : 1
         }
-        orb.update(f, sleeve: stage.sleeve)
+        orb.update(f, sleeve: stage.sleeve, field: field)
         if resize || artChanged || trackChanged || orbChanged {
             album.hide(!f.showArtwork)
             if f.showArtwork {

@@ -61,6 +61,7 @@ struct OrbInput: Equatable {
     var levels: SIMD4<Float>
     var warm: SIMD4<Float>
     var cool: SIMD4<Float>
+    var viewport = SIMD4<Float>(0, 0, 1, 1)
     var spectrum: Bands = .zero
 
     init(_ frame: Frame, sleeve: Sleeve) {
@@ -77,7 +78,7 @@ struct OrbInput: Equatable {
         levels = SIMD4(frame.reduced ? 0.2 : Float(frame.pulse), band(0..<7), band(7..<19), band(19..<32))
         warm = color(sleeve.hot)
         cool = color(sleeve.cool)
-        if frame.orb == .torus {
+        if frame.orb == .torus || frame.orb == .tesla {
             spectrum = frame.reduced ? Bands(repeating: 0.25) : frame.bands
         }
     }
@@ -89,7 +90,7 @@ final class OrbView: NSView, MTKViewDelegate {
     private var input: OrbInput?
     private var started = false
     private var resolution: RenderResolution = .high
-    private var fallback: (Frame, Sleeve)?
+    private var fallback: (Frame, Sleeve, SceneField)?
     private var lastUpdate = CACurrentMediaTime()
     private var history = LatheHistory()
 
@@ -114,7 +115,7 @@ final class OrbView: NSView, MTKViewDelegate {
         metal?.releaseDrawables()
     }
 
-    func update(_ frame: Frame, sleeve: Sleeve) {
+    func update(_ frame: Frame, sleeve: Sleeve, field: SceneField) {
         guard frame.orb != .off else {
             suspend()
             return
@@ -128,6 +129,7 @@ final class OrbView: NSView, MTKViewDelegate {
         let dt = min(1, max(0, now - lastUpdate))
         lastUpdate = now
         var next = OrbInput(frame, sleeve: sleeve)
+        next.viewport = field.viewport
         if frame.orb == .lathe {
             if frame.reduced {
                 next.spectrum = Bands(repeating: 0.25)
@@ -139,7 +141,7 @@ final class OrbView: NSView, MTKViewDelegate {
         }
         if let previous = input, !frame.reduced, previous.scene.x == next.scene.x {
             let amount = 1 - exp(-Float(dt) / 0.052)
-            if frame.orb == .torus {
+            if frame.orb == .torus || frame.orb == .tesla {
                 for i in 0..<32 {
                     let diff = next.spectrum[i] - previous.spectrum[i]
                     if abs(diff) > 0.0001 {
@@ -168,7 +170,7 @@ final class OrbView: NSView, MTKViewDelegate {
         if let metal {
             metal.needsDisplay = true
         } else {
-            fallback = (frame, sleeve)
+            fallback = (frame, sleeve, field)
             needsDisplay = true
         }
     }
@@ -207,12 +209,12 @@ final class OrbView: NSView, MTKViewDelegate {
     override func layout() {
         super.layout()
         guard let metal, input != nil, !bounds.isEmpty else { return }
-        let side = min(bounds.width, bounds.height)
-        metal.frame = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
-        let pixels = resolution.orbPixels(side: side, backing: window?.backingScaleFactor ?? 1)
-        if metal.drawableSize.width != pixels || metal.drawableSize.height != pixels {
-            metal.drawableSize = CGSize(width: pixels, height: pixels)
-        }
+        metal.frame = bounds
+        let scale = resolution.edgeScale(in: bounds, backing: window?.backingScaleFactor ?? 1)
+        let shortSide = max(1, min(bounds.width, bounds.height))
+        let density = min(scale, resolution.orbLimit / shortSide)
+        let pixels = CGSize(width: ceil(bounds.width * density), height: ceil(bounds.height * density))
+        if metal.drawableSize != pixels { metal.drawableSize = pixels }
         metal.needsDisplay = true
     }
 
@@ -224,8 +226,10 @@ final class OrbView: NSView, MTKViewDelegate {
     override func draw(_ dirtyRect: NSRect) {
         guard let c = NSGraphicsContext.current?.cgContext else { return }
         c.clear(dirtyRect)
-        if let (frame, sleeve) = fallback {
-            Self.drawFallback(c, in: bounds, frame: frame, sleeve: sleeve, grooves: input?.spectrum)
+        if let (frame, sleeve, field) = fallback {
+            Self.drawFallback(
+                c, in: bounds, frame: frame, sleeve: sleeve, grooves: input?.spectrum,
+                subject: field.subject.offsetBy(dx: -field.rect.minX, dy: -field.rect.minY))
         }
     }
 
@@ -301,11 +305,13 @@ final class OrbRenderer: @unchecked Sendable {
     @MainActor
     func encode(_ input: OrbInput, width: Int, into encoder: MTLRenderCommandEncoder) {
         var data = input
-        data.scene.z = 2 / Float(max(1, width))
+        data.scene.z = 2 * input.viewport.z / Float(max(1, width))
         encoder.setRenderPipelineState(pipeline)
         encoder.setDepthStencilState(depth)
         encoder.setVertexBytes(&data, length: MemoryLayout<OrbInput>.stride, index: 0)
         encoder.setFragmentBytes(&data, length: MemoryLayout<OrbInput>.stride, index: 0)
+        let drops = input.scene.x == Orb.lava.index ? LavaFlow.drops(input) : LavaFlow.empty
+        drops.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1) }
         if input.scene.x == Orb.ferro.index || input.scene.x == Orb.torus.index
             || input.scene.x == Orb.lathe.index
         {

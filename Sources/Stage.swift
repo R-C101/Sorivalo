@@ -112,9 +112,9 @@ final class Stage: NSObject {
         lighting(c, bounds, f, overlay: overlay, controls: controls)
         if f.orb != .off {
             c.saveGState()
-            let rect = f.showArtwork ? layout.art : layout.visualizerFrame(controls: controls)
+            let field = layout.field(for: f, controls: controls)
             if !f.showArtwork && f.lyrics != .off { c.setAlpha(0.54) }
-            OrbView.drawFallback(c, in: rect, frame: f, sleeve: sleeve)
+            OrbView.drawFallback(c, in: field.rect, frame: f, sleeve: sleeve, subject: field.subject)
             c.restoreGState()
         }
         if f.showArtwork { album(c, f, layout) }
@@ -195,7 +195,7 @@ func styleSheet() throws {
     let modes = Typography.allCases.filter { $0 != .off }
     let effects = Lighting.allCases.filter { $0 != .off }
     let stage = Stage()
-    let extras: [Orb] = [.ferro, .plasma, .lathe, .tesla]
+    let extras = Orb.allCases.filter { $0 != .off }
     let rows = (modes.count + extras.count + 2) / 3
     let sample = bitmap(1560, rows * 355) { c in
         c.setFillColor(rgb(0x110d17).cgColor)

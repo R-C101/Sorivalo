@@ -1,10 +1,10 @@
 // Built at runtime so a standalone swiftc release needs no Metal toolchain.
-// The CPU passes uniforms and a 32-band spectrum in a single 192-byte block.
+// The CPU passes uniforms and a 32-band spectrum in a single block, plus a fixed array of lava drops.
 let orbShader = """
     #include <metal_stdlib>
     using namespace metal;
 
-    struct Params { float4 scene, levels, warm, cool; float spectrum[32]; };
+    struct Params { float4 scene, levels, warm, cool, viewport; float spectrum[32]; };
     struct Raster { float4 position [[position]]; float3 n; float depth; float3 knot; };
     constant float pi = 3.14159265;
 
@@ -201,43 +201,42 @@ let orbShader = """
         return intensity*(1.0+u.levels.w*0.5)*mix(u.warm.rgb,u.cool.rgb,0.5+p.y*0.5);
     }
 
-    float smoothUnion(float d, float b) {
-        float k = max(0.15-abs(d-b),0.0);
-        return min(d,b) - k*k/0.60;
-    }
-    float lavaDistance(float3 p, thread float4* blobs) {
-        float d = length(p - blobs[0].xyz) - blobs[0].w;
-        for (int i=1;i<6;i++) d = smoothUnion(d,length(p-blobs[i].xyz)-blobs[i].w);
-        return d;
-    }
-    float3 lava(float3 surface, constant Params& u) {
-        float4 blobs[6];
-        float t = u.scene.y;
-        blobs[0] = float4(0.12*sin(0.75*t),0.05,0.07,0.365+0.13*u.levels.y);
-        for (int i=1;i<6;i++) {
-            float a = float(i)*2.39996+0.46*t;
-            float b = sin(t*0.77+float(i)*3.4);
-            blobs[i] = float4(0.43*cos(a),0.60*b,0.33*sin(a),0.16+0.055*sin(a*3.2)+u.levels.x*0.06);
+    // Smooth-union a projected liquid surface. Blend gradients along the
+    // necks as they split so that highlights flow from one drop to another.
+    float4 lava(float2 p, constant Params& u, constant float4* drops) {
+        float d = 10, tint = 0, radius = 0.4;
+        float2 grad = float2(0);
+        for (int i=0; i<\(LavaFlow.count); ++i) {
+            float4 drop = drops[i];
+            float2 q = p-drop.xy;
+            float r = drop.z;
+            float len = max(length(q),0.0001);
+            float dist = len-r;
+            float k = min(0.21,r*1.45);
+            if (r<0.001 || dist>d+k) continue;
+            float h = saturate(0.5+0.5*(d-dist)/k);
+            d = mix(d,dist,h)-k*h*(1-h);
+            grad = mix(grad,q/len,h);
+            tint = mix(tint,drop.w,h);
+            radius = mix(radius,r,h);
         }
-        float3 p = surface;
-        float3 ray = refract(float3(0,0,-1),surface,0.87);
-        float glow = 0;
-        for (int i=0;i<32;i++) {
-            float d = lavaDistance(p,blobs);
-            glow = max(glow,0.09/(0.09+max(0.0,d)));
-            if (d < 0.0025) {
-                float2 ep = float2(0.003,0);
-                float3 n = normalize(float3(lavaDistance(p+ep.xyy,blobs)-d,
-                    lavaDistance(p+ep.yxy,blobs)-d,lavaDistance(p+ep.yyx,blobs)-d));
-                float diffuse = saturate(0.5+dot(n,float3(-0.26,0.32,0.3)));
-                float spec = pow(saturate(dot(n,normalize(float3(-0.4,0.48,1)))),35.0);
-                float3 dye = mix(u.cool.rgb,u.warm.rgb,saturate(0.55+0.52*p.y+0.2*n.y));
-                return dye*(0.32+0.88*diffuse)+spec*0.8+u.warm.rgb*pow(1-saturate(n.z),3.0)*0.46;
-            }
-            p += ray*d;
-            if (dot(p,p)>1.01) break;
-        }
-        return glow*mix(u.warm.rgb,u.cool.rgb,0.55)*0.36;
+        float3 dye = mix(u.cool.rgb,u.warm.rgb,saturate(0.55+0.43*p.y+0.50*(tint-0.5)));
+        float pixel = u.scene.z;
+        float mask = 1-smoothstep(-pixel,pixel,d);
+        float glow = 0.30*exp(-max(0.0,d)*10.5);
+        if (mask<=0) return float4(dye*glow,glow);
+        float roll = saturate(1+d/radius);
+        float2 xy = grad*roll;
+        float3 n = float3(xy,sqrt(saturate(1-dot(xy,xy))));
+        float3 eye = reflect(float3(0,0,-1),n);
+        float diffuse = saturate(0.47+dot(n,float3(-0.32,0.5,0.28)));
+        float fresnel = pow(1-n.z,2.1);
+        float strip = smoothstep(0.87,0.99,dot(eye,normalize(float3(-0.62,0.86,0.18))));
+        float ribbon = exp(-abs(eye.y+0.58-0.24*eye.x)*21.0);
+        float3 col = dye*(0.23+0.73*diffuse+0.37*roll+0.27*ribbon);
+        col += mix(dye,float3(1),0.78)*(0.80*strip+0.75*fresnel+0.20*ribbon);
+        col += u.warm.rgb*pow(saturate(-n.y),4.0)*0.44;
+        return mix(float4(dye*glow,glow),float4(col,1),mask);
     }
 
     float3 streamer(float3 p, constant Params& u) {
@@ -284,40 +283,53 @@ let orbShader = """
 
     float3 discharge(float2 p, constant Params& u) {
         float r = length(p), t = u.scene.y, beat = u.levels.x, high = u.levels.w;
-        float sectors = 9.0;
-        float angle = (atan2(p.y,p.x)+t*0.13)*sectors/(2*pi);
+        float sectors = 12;
+        float angle = (atan2(p.y,p.x)+0.16*sin(t*0.53))*sectors/(2*pi);
         float arm = floor(angle+0.5);
-        float seed = 17.0*(arm-sectors*floor(arm/sectors));
+        int index = int(arm+sectors)%12;
+        float seed = 13.7*float(index);
+        float band = u.spectrum[(index*11)%32];
         float unit = (2*pi/sectors)*r;
-        float sy = sin(arm*2*pi/sectors-t*0.13);
+        float sy = p.y/r;
         float origin = 0.30*rsqrt(1+4*sy*sy);
-        float v = saturate((r-origin)/(0.88-origin));
-        float channel = v+0.024*sin(t*5+seed);
-        float rough = arcNoise(5*channel+seed+0.68*t)*0.16;
-        rough += arcNoise(14*channel+seed*3-t)*0.088;
-        rough += arcNoise(35*channel+seed*5+t*2)*0.051;
-        rough += arcNoise(86*channel+seed*9-t*5)*(0.015+0.018*high);
-        float dx = fract(angle+0.5)-0.5;
-        float d = abs(dx-rough)*unit;
+        // Fraction of the distance to the actual window boundary along
+        // this ray. Works for an off-center terminal and wide monitors.
+        float2 center = u.viewport.xy + float2(0,0.06/u.viewport.w);
+        float2 extent = u.viewport.zw * (1-sign(p)*center);
+        float2 travel = abs(p)/max(extent,float2(0.01));
+        float v = max(travel.x,travel.y);
         float live = 0.5 + 0.5*arcNoise(seed*1.4+t*3.3);
-        float energy = saturate(0.18+0.46*beat+0.4*high+0.61*live);
-        float gate = smoothstep(origin,origin+0.05,r)*(1-smoothstep(0.86,0.9,r));
-        float pixel = max(0.0015,u.scene.z*1.05);
-        float core = spark(d,0.0022+beat*0.0035,pixel);
-        float halo = 0.50*exp(-d*94)+0.24*exp(-d*20);
-        for (int i=0;i<2;i++) {
-            float branch = i==0 ? 0.21 : 0.55;
+        float energy = saturate(0.58*beat+0.64*band+0.25*u.levels.z+0.31*live);
+        // Keep the tips at different radii in quiet passages. At full
+        // charge the rectangular boundary is their only limit.
+        float reach = mix(0.16 + 0.20*live, 1.17, energy);
+        v = mix(min(1.2, r), v, smoothstep(0.25,0.91,energy));
+        float gate = smoothstep(origin,origin+0.04,r)*(1-smoothstep(reach-0.08,reach,v));
+        if (gate<=0) return float3(0);
+        float channel = r + 0.19*sin(seed+t*1.8)-0.24*energy;
+        float rough = arcNoise(3*channel+seed-0.58*t)*0.18;
+        rough += arcNoise(8*channel+seed*3-t)*0.10;
+        rough += arcNoise(21*channel+seed*5-t*2)*0.050;
+        rough += arcNoise(54*channel+seed*9-t*4)*(0.018+0.022*high);
+        float dx = fract(angle+0.5)-0.5;
+        gate *= 1-smoothstep(0.40,0.50,abs(dx));
+        float d = abs(dx-rough)*unit;
+        float pixel = max(0.001,u.scene.z*1.2);
+        float core = spark(d,0.002+energy*0.004,pixel);
+        float halo = 0.71*exp(-d*88)+0.21*exp(-d*15);
+        for (int i=0;i<3;i++) {
+            float branch = 0.18 + 0.22*i + 0.056*arcHash(seed+i);
             float f = (v-branch)*3;
-            float fork = (i==0 ? 1.0 : -1.0)*saturate(f)*(0.23+0.13*arcNoise(seed+channel*17+t));
+            float fork = (i==1 ? -1.0 : 1.0)*saturate(f)*(0.25+0.11*arcNoise(seed+channel*12-t));
             float dist = abs(dx-rough-fork)*unit;
-            float fade = smoothstep(0.0,0.07,f)*(1-smoothstep(0.22,1.0,f));
-            core += spark(dist,0.0015,pixel)*fade*0.66;
-            halo += 0.39*exp(-dist*94)*fade;
+            float fade = smoothstep(0.0,0.07,f)*(1-smoothstep(0.27,1.0,f));
+            core += spark(dist,0.0017+0.001*high,pixel)*fade*0.75;
+            halo += 0.45*exp(-dist*86)*fade;
         }
-        float contact = length(float2(d,r-0.865));
         float3 tint = mix(u.cool.rgb,u.warm.rgb,v);
-        float3 path = mix(tint,float3(1),0.82)*core*1.6+tint*halo;
-        return (path*gate+u.warm.rgb*exp(-contact*40)) * (energy*energy+0.13);
+        float3 path = mix(tint,float3(1),0.86)*core*1.7+tint*halo;
+        float tip = length(float2(d,v-min(1.0,reach-0.045)));
+        return (path + tint*exp(-tip*28)*1.35)*gate*(0.41+energy*0.97);
     }
 
     // Ray-test just the small box occupied by the toroidal terminal. Tilt the
@@ -342,11 +354,11 @@ let orbShader = """
         return metal + 0.12 + 0.62*u.cool.rgb*corona*(1+u.levels.x);
     }
 
-    float3 tesla(float2 xy, constant Params& u) {
+    float4 tesla(float2 xy, constant Params& u) {
         float2 p = xy-float2(0,0.06);
         float rad = length(p);
         float3 col = 0.12*u.cool.rgb*exp(-rad*2.6);
-        if (rad>0.11 && rad<0.97) col += discharge(p,u);
+        if (rad>0.11) col += discharge(p,u);
         // The pedestal is a stack of polished disks. Each winding follows
         // an ellipse, with the visible half projected down toward the viewer.
         float x = p.x, y = p.y;
@@ -368,12 +380,17 @@ let orbShader = """
             }
         }
         col = terminal(p,col,u);
-        float rim = abs(rad-0.893);
-        col += u.warm.rgb*(0.27*exp(-rim*45)+0.54*exp(-rim*296));
-        return col;
+        float body = max(float(foot<0.30 || (abs(x)<0.139 && y<0 && y>-0.6)),
+                         float(length(float2(x,y*1.95))<0.39));
+        float alpha = saturate(max(body,max(col.r,max(col.g,col.b))));
+        return float4(saturate(col),alpha);
     }
 
-    fragment float4 orbFragment(Raster in [[stage_in]], constant Params& u [[buffer(0)]]) {
+    fragment float4 orbFragment(Raster in [[stage_in]], constant Params& u [[buffer(0)]],
+                                constant float4* drops [[buffer(1)]]) {
+        float2 world = (in.n.xy-u.viewport.xy)*u.viewport.zw;
+        if (u.scene.x == 7) return tesla(world,u);
+        if (u.scene.x == 4) return lava(world,u,drops);
         if (u.scene.x == 5) return float4(nacre(in,u),1);
         if (u.scene.x == 6) return cutGlass(in,u);
         if (u.scene.x == 1) return float4(chrome(normalize(in.n),in.depth,u),1);
@@ -386,8 +403,7 @@ let orbShader = """
         if (u.scene.x == 2) {
             color += wire(p,u) + 0.18*wire(float3(p.xy,-p.z),u);
         } else if (r < 1.0) {
-            if (u.scene.x == 7) color += tesla(xy,u);
-            else color += u.scene.x == 3 ? streamer(p,u) : lava(p,u);
+            color += streamer(p,u);
             float shine = pow(saturate(dot(p,normalize(float3(-0.5,0.62,0.73)))),56.0);
             color += shine*0.72 + 0.38*pow(1.0-p.z,3.0)*u.cool.rgb;
         }

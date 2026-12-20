@@ -3,7 +3,8 @@ import Cocoa
 extension OrbView {
     /// Core Graphics path for machines without a Metal device and offline exports.
     nonisolated static func drawFallback(
-        _ c: CGContext, in rect: CGRect, frame: Frame, sleeve: Sleeve, grooves: Bands? = nil
+        _ c: CGContext, in rect: CGRect, frame: Frame, sleeve: Sleeve, grooves: Bands? = nil,
+        subject: CGRect? = nil
     ) {
         guard frame.orb != .off, !rect.isEmpty else { return }
         c.saveGState()
@@ -11,6 +12,30 @@ extension OrbView {
         let t = frame.reduced ? 0 : frame.position
         let beat = frame.reduced ? 0.2 : frame.pulse
         let radius = min(rect.width, rect.height) * (0.37 + 0.068 * beat)
+        let field = SceneField(rect, subject: subject)
+        if frame.orb == .tesla || frame.orb == .lava {
+            c.clip(to: rect)
+            c.translateBy(x: field.subject.midX, y: field.subject.midY)
+            c.scaleBy(x: field.radius, y: field.radius)
+            if frame.orb == .tesla {
+                drawTesla(c, time: t, beat: beat, frame: frame, colors: sleeve.colors)
+            } else {
+                var input = OrbInput(frame, sleeve: sleeve)
+                input.viewport = field.viewport
+                for drop in LavaFlow.drops(input) where drop.z > 0.001 {
+                    let r = CGFloat(drop.z)
+                    let center = CGPoint(x: CGFloat(drop.x), y: CGFloat(drop.y))
+                    let tint = sleeve.colors.tint(max(0, min(1, 0.55 + 0.43 * center.y)))
+                    c.drawRadialGradient(
+                        gradient(
+                            [.white, tint, sleeve.cool, tint, tint.withAlphaComponent(0)],
+                            [0, 0.14, 0.59, 0.70, 1]),
+                        startCenter: CGPoint(x: center.x - 0.28 * r, y: center.y + 0.38 * r),
+                        startRadius: 0, endCenter: center, endRadius: r * 1.45, options: [])
+                }
+            }
+            return
+        }
         c.translateBy(x: rect.midX, y: rect.midY)
         if frame.orb == .lathe {
             let scale = min(rect.width, rect.height) * 0.45
@@ -73,8 +98,6 @@ extension OrbView {
         c.setFillColor(dark.cgColor)
         c.fill(disk)
         switch frame.orb {
-        case .tesla:
-            drawTesla(c, time: t, beat: beat, frame: frame, colors: sleeve.colors)
         case .retro:
             c.rotate(by: 0.34 + 0.12 * sin(t))
             c.setLineWidth(0.009)
@@ -118,15 +141,6 @@ extension OrbView {
                 c.strokePath()
             }
             glow(.zero, 0.35, [.white, a, b.withAlphaComponent(0)])
-        case .lava:
-            for i in 0..<7 {
-                let phi = Double(i) * 2.39996 + t * 0.46
-                let x = 0.40 * cos(phi)
-                let y = 0.52 * sin(0.70 * t + Double(i) * 3.4)
-                let r = 0.26 + 0.12 * sin(phi * 3) + 0.08 * beat
-                glow(CGPoint(x: x, y: y), r * 1.8, [a, b, b.withAlphaComponent(0)])
-                glow(CGPoint(x: x - 0.10 * r, y: y + 0.15 * r), r, [.white, a, b])
-            }
         default: break
         }
         glow(
@@ -182,22 +196,30 @@ extension OrbView {
     private nonisolated static func drawTesla(
         _ c: CGContext, time: Double, beat: Double, frame: Frame, colors: Palette
     ) {
-        let a = colors.hot, b = colors.cool, shade = rgb(0x0b0c18)
+        let a = colors.hot
+        let b = colors.cool
+        let shade = rgb(0x0b0c18)
         c.translateBy(x: 0, y: 0.06)
         c.setLineCap(.round)
-        c.setStrokeColor(a.withAlphaComponent(0.56).cgColor)
-        c.setLineWidth(0.006)
-        c.strokeEllipse(in: CGRect(x: -0.89, y: -0.89, width: 1.78, height: 1.78))
+        let bounds = c.boundingBoxOfClipPath
         let bolts = CGMutablePath()
         let forks = CGMutablePath()
-        for k in 0..<9 {
-            let phase = Double(k) * 2 * .pi / 9 - time * 0.13
+        for k in 0..<12 {
+            let phase = Double(k) * 2 * .pi / 12 - 0.16 * sin(time * 0.53)
             let r0 = 0.30 / sqrt(1 + 4 * pow(sin(phase), 2))
-            let strength = frame.reduced ? 0.25 : Double(frame.bands[k * 3])
+            let strength = frame.reduced ? 0.25 : Double(frame.bands[(k * 11) % 32])
             let seed = Double(k) * 11.63
+            let live = 0.5 + 0.5 * sin(seed + time * 3)
+            let energy = min(1, 0.65 * beat + 0.79 * strength + 0.31 * live)
+            let dx = cos(phase)
+            let dy = sin(phase)
+            let w = dx < 0 ? -bounds.minX : bounds.maxX
+            let h = dy < 0 ? -bounds.minY : bounds.maxY
+            let edge = min(w / max(0.001, abs(dx)), h / max(0.001, abs(dy)))
+            let reach = max(r0, edge * (0.22 + 0.94 * energy))
             for j in 0...48 {
                 let v = Double(j) / 48
-                let r = r0 + (0.89 - r0) * v
+                let r = r0 + (reach - r0) * v
                 let bend = 0.09 * sin(17 * v + seed + time * 1.7) + 0.045 * sin(35 * v - seed - time * 3)
                 let angle = phase + bend + (0.045 + 0.064 * strength) * sin(135 * v + seed + time * 6.5)
                 let point = CGPoint(x: r * cos(angle), y: r * sin(angle))
