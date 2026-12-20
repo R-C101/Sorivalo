@@ -109,6 +109,12 @@ final class LocalQueue: ObservableObject {
         urls = files.filter(LocalMetadata.accepts)
         select(0)
     }
+    /// Folder scans have already validated every entry. Share the array
+    /// until the browser filter changes, even for very large collections.
+    func useLibrary(_ files: [URL], startingAt index: Int) {
+        urls = files
+        select(index)
+    }
     func select(_ i: Int) {
         index = urls.indices.contains(i) ? i : 0
         duration = 0

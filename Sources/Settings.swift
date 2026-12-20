@@ -89,7 +89,15 @@ private struct SettingsView: View {
             Picker("Source", selection: $p.source) {
                 ForEach(PlaybackSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            if p.source == .local { Button("Open audio files…") { action(.openAudio) } }
+            HStack {
+                Button("Music library…") { action(.library) }
+                Button("Add music folder…") { action(.addFolders) }
+                Button("Open audio files…") { action(.openAudio) }
+            }
+            Text(
+                "Your library remembers folders on this Mac. Choose a song to start playing it and queue the rest of the list."
+            )
+            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker("Open Rimlight in", selection: $p.startup) {
                 ForEach(LaunchView.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }

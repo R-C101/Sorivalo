@@ -4,7 +4,7 @@ import SwiftUI
 enum Command {
     case settings, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
-    case openAudio
+    case library, addFolders, openAudio
     case file(Int)
     case seek(Double)
 }
@@ -76,7 +76,9 @@ struct ControlBar: View {
             HStack(spacing: 16) {
                 Menu {
                     Button("Apple Music") { p.source = .apple }
-                    Button("Open local files…") { action(.openAudio) }
+                    Button("Music library…") { action(.library) }
+                    Button("Add music folder…") { action(.addFolders) }
+                    Button("Open audio files…") { action(.openAudio) }
                     if p.source != .local && p.queue.current != nil {
                         Button("Return to local queue") { p.source = .local }
                     }
@@ -110,6 +112,7 @@ struct ControlBar: View {
                 }
                 Divider().frame(height: 19)
                 if p.source == .local {
+                    icon("music.note.house", "Music library", .library)
                     QueueMenu(queue: p.queue, action: action)
                 } else {
                     Button {

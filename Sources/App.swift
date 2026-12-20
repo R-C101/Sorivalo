@@ -19,6 +19,8 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var session = ListeningSession(defaults)
     private lazy var commands = Commands(defaults: defaults, session: session, owner: self)
     private let settings = SettingsWindow()
+    private lazy var library = MusicLibrary()
+    private var libraryWindow: NSWindow?
     private var transcript: NSPanel?
     private var monitor: Any?
     private var pendingFiles = [URL]()
@@ -112,6 +114,9 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else {
             showWindow()
             if defaults.startup == .fullScreen { window.toggleFullScreen(nil) }
+            if defaults.startup == .window && defaults.source == .local && defaults.queue.current == nil {
+                showLibrary()
+            }
         }
     }
 
@@ -129,6 +134,20 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
         case .fullscreen: window.toggleFullScreen(nil)
         case .overlay: showOverlay()
+        case .library: showLibrary()
+        case .addFolders:
+            showLibrary()
+            guard let libraryWindow else { return }
+            let dialog = NSOpenPanel()
+            dialog.title = "Add music folders"
+            dialog.message = "Rimlight remembers these folders and looks for music in their subfolders."
+            dialog.prompt = "Add to Library"
+            dialog.canChooseDirectories = true
+            dialog.canChooseFiles = false
+            dialog.allowsMultipleSelection = true
+            dialog.beginSheetModal(for: libraryWindow) { [weak self] result in
+                if result == .OK { self?.library.addFolders(dialog.urls) }
+            }
         case .openAudio:
             if panel.isVisible { showWindow() }
             let dialog = NSOpenPanel()
@@ -142,7 +161,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .seek(let time): session.seekFile(time)
         case .transport(let direction):
             if defaults.source == .local && defaults.queue.current == nil {
-                run(.openAudio)
+                run(.library)
             } else {
                 session.transport(direction)
             }
@@ -158,6 +177,32 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if result == .OK, let url = dialog.url { self?.session.importLyrics(url) }
             }
         }
+    }
+
+    private func showLibrary() {
+        if libraryWindow == nil {
+            let browser = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 690, height: 530),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            browser.title = "Music Library"
+            browser.isReleasedWhenClosed = false
+            browser.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            browser.contentMinSize = NSSize(width: 590, height: 360)
+            browser.contentView = NSHostingView(
+                rootView: LibraryView(
+                    library: library, queue: defaults.queue,
+                    chooseFolders: { [weak self] in self?.run(.addFolders) },
+                    play: { [weak self] songs, index in
+                        guard let self else { return }
+                        self.session.playLibrary(songs, startingAt: index)
+                        if !self.panel.isVisible { self.showWindow() }
+                    }))
+            browser.center()
+            browser.setFrameAutosaveName("RimlightLibrary")
+            libraryWindow = browser
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        libraryWindow?.makeKeyAndOrderFront(nil)
     }
 
     private func showTranscript() {

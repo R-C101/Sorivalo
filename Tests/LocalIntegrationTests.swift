@@ -20,6 +20,8 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     var errors = [String]()
     session.onError = { title, _ in errors.append(title) }
     session.apply()
+    session.playLibrary([file, file], startingAt: 1, autoplay: false)
+    expect(prefs.queue.index == 1 && prefs.queue.duration > 11.9, "library opens selected row on source change")
     session.openFiles([file, file], autoplay: false)
     expect(
         prefs.source == .local && prefs.queue.duration > 11.9 && !prefs.playing,

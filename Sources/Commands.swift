@@ -37,11 +37,12 @@ final class Commands: NSObject, NSMenuDelegate {
     }
     private func playback(_ menu: NSMenu) {
         item(menu, "Apple Music", checked: { [p] in p.source == .apple }) { [p] in p.source = .apple }
+        item(menu, "Music Library…") { [weak owner] in owner?.run(.library) }
         item(menu, "Open Local Files…") { [weak owner] in owner?.run(.openAudio) }
         item(menu, "Silent Preview", checked: { [p] in p.source == .preview }) { [p] in p.source = .preview }
         item(menu, "System Beats", checked: { [p] in p.audio }) { [session] in session.toggleAudio() }
         item(menu, "Previous") { [session] in session.transport(-1) }
-        item(menu, "Play / Pause", " ") { [session] in session.transport(0) }
+        item(menu, "Play / Pause", " ") { [weak owner] in owner?.run(.transport(0)) }
         item(menu, "Next") { [session] in session.transport(1) }
     }
     private func display(_ menu: NSMenu) {
@@ -88,9 +89,16 @@ final class Commands: NSObject, NSMenuDelegate {
         app.addItem(.separator())
         item(app, "Quit Rimlight", "q") { NSApp.terminate(nil) }
         let file = submenu(main, "File")
+        item(file, "Music Library…", "4") { [weak owner] in owner?.run(.library) }
+        item(file, "Add Music Folder…", "d") { [weak owner] in owner?.run(.addFolders) }
         item(file, "Open Audio Files…", "l") { [weak owner] in owner?.run(.openAudio) }
         file.addItem(
             withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = submenu(main, "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         playback(submenu(main, "Playback"))
         let view = submenu(main, "View")
         display(view)

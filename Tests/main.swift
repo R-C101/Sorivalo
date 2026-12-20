@@ -108,6 +108,7 @@ runPresentationTests()
 runResolutionTests()
 
 runQueueTests()
+try await testLibrary()
 if CommandLine.arguments.contains("--sample") {
     let sample = URL(fileURLWithPath: "Samples/First Light.mp3")
     try await runLocalIntegrationTests(sample)

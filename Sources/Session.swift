@@ -424,8 +424,18 @@ extension ListeningSession {
             return
         }
         queue.replace(urls)
+        startQueue(autoplay: autoplay)
+    }
+
+    func playLibrary(_ songs: [URL], startingAt index: Int, autoplay: Bool = true) {
+        guard songs.indices.contains(index), LocalMetadata.accepts(songs[index]) else { return }
+        queue.useLibrary(songs, startingAt: index)
+        startQueue(autoplay: autoplay)
+    }
+
+    private func startQueue(autoplay: Bool) {
         if preferences.source == .local {
-            selectFile(0, play: autoplay)
+            selectFile(queue.index, play: autoplay)
         } else {
             preferences.source = .local
             if autoplay && current != nil { fileTransport(0) }
@@ -435,7 +445,7 @@ extension ListeningSession {
     private func localIdle() {
         state.track = Track(name: "Local files", artist: "Rimlight", album: "", duration: 0)
         state.source = "Local files"
-        state.message = "Drop audio here or press ⌘L"
+        state.message = "Open Music Library with ⌘4"
         preferences.playing = false
         display(Score())
     }
