@@ -173,6 +173,14 @@ func exportSample(to path: String, overlay: Bool, width: Int, height: Int) {
     let stage = Stage()
     var f = Frame()
     f.estimateWords = true
+    f.orb = .ferro
+    f.light = .coastline
+    for i in 0...150 {
+        f.position = Double(i) / 20
+        f.pulse = exp(-7 * f.position.truncatingRemainder(dividingBy: 0.5))
+        f.updateBands(nil)
+        f.coastline.record(time: f.position, bands: f.bands, pulse: f.pulse)
+    }
     f.position = 7.52
     f.status = "Preview lyrics   ·   Simulated beats"
     let sample = bitmap(width, height) { c in
@@ -187,7 +195,7 @@ func styleSheet() throws {
     let modes = Typography.allCases.filter { $0 != .off }
     let effects = Lighting.allCases.filter { $0 != .off }
     let stage = Stage()
-    let extras: [Orb] = [.lathe, .tesla]
+    let extras: [Orb] = [.ferro, .plasma, .lathe, .tesla]
     let rows = (modes.count + extras.count + 2) / 3
     let sample = bitmap(1560, rows * 355) { c in
         c.setFillColor(rgb(0x110d17).cgColor)

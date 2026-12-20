@@ -1,12 +1,18 @@
 # Rimlight for macOS
 
-A free local music player and Apple Music companion for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
+A free local music player and companion for Apple Music and Spotify for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
 
-![Sixteen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
+![Seventeen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
 
 ## First launch
 
-The welcome screen previews favorite styles and colors before asking for a source. Skip either customization step. Choosing Apple Music checks Automation access even when nothing is playing. A denial offers a retry or another source. System beats is a separate opt-in for analyzing all Mac audio. Without it the Apple Music visualizer follows lyric timing. Local playback and Preview need neither permission. Settings → General can reopen setup.
+The welcome screen starts with Ferrofluid, Words and Coastline. Reopening setup keeps your saved choices. Skip either customization step. Choosing Apple Music or Spotify checks Automation access for that player even when nothing is playing. A denial offers a retry or another source. System beats is a separate opt-in for analyzing all Mac audio. Without it the visualizer follows lyric timing. Local playback and Preview need neither permission. Settings → General can reopen setup.
+
+## Apple Music and Spotify
+
+Start a song in the Music or Spotify desktop app and select the matching source in the player, Playback menu or Settings → General. Allow Rimlight to control that app when macOS asks. Each player has its own Automation permission. If you decline, enable the player under System Settings → Privacy & Security → Automation → Rimlight and retry in General.
+
+Rimlight follows one Mac app at a time using AppleScript. Play, pause, previous and next go to the selected app. Sign in directly in Spotify. This integration needs no Spotify Web API account and does not follow a browser tab. Spotify provides an artwork URL. Rimlight downloads the cover from Spotify’s image servers. Both players use separate lyric sources as described below.
 
 ## Local music library
 
@@ -26,6 +32,10 @@ Try [First Light](Samples/First%20Light.mp3) with its [timed visual poem](Sample
 
 Use the gear or Command-comma to open Settings. General sets the source and startup view. Visuals controls backgrounds, colors and layout. Lyrics controls timing and online providers. Audio sets system capture, pulse decay and a global delay for headphones or speakers. Performance controls frame rate and motion. The player keeps its lyric, lighting, 3D and per-song timing controls.
 
+**Words** keeps a fixed center. **Drift** moves between nearby positions in larger windows, with shorter hops for quick passages. Both keep a fixed position in the desktop overlay and with Reduce Motion. In the player’s Lyrics menu or Settings → Lyrics, choose Lift, Drag, Split, Pop or Shuffle for word changes. Shuffle avoids consecutive repeats and replays the same sequence after a seek. It runs independently of style shuffle on song changes.
+
+Turn off **Show full line** to hide the supporting phrase in Words, Drift, Echo, Stamp, Arc, Split flap, Glass chimes and Vinyl. Songs with only line timing still show the main lyric. Turn on estimates to see individual words for those songs.
+
 Messages scrolls completed bubbles upward over 320 ms or less, keeping up to four rows in the window and three on the desktop. Every lyric style holds the latest word or line until the next one starts, including instrumental breaks. The final lyric stays through the outro. Seeking before the first cue or switching songs clears it. The current playhead determines the visible history, so seeking can rebuild the conversation immediately. Visual holds never extend the actual beat cue.
 
 **Visualizer only** (Command-3) works in the window and full screen. The 3D menu also has a dedicated Full screen visualizer button. The player hides lyrics, status and track details without erasing the saved lyric choice. If 3D was off it uses Ferrofluid temporarily. Move the mouse to reveal controls. Command-F toggles full screen separately. The window background defaults to the current album artwork, cropped to fill. The desktop overlay always remains transparent.
@@ -44,7 +54,7 @@ Toggle any combination of 3D, lyric and lighting shuffle in Settings → Visuals
 
 ## Timing
 
-The public [MusicKit hasLyrics property](https://developer.apple.com/documentation/musickit/song/haslyrics) indicates availability. Rimlight gets position, album art and metadata through Music’s scripting dictionary. The animation follows separately sourced timestamps.
+The public [MusicKit hasLyrics property](https://developer.apple.com/documentation/musickit/song/haslyrics) indicates availability. Rimlight reads playback position and metadata through each player’s scripting dictionary. It sends the song title, artist, album and duration to LRCLIB to find timestamps. The optional AMLL search also sends the title and primary artist to api.amll.dev.
 
 - **Word timing** uses the supplied word or syllable cues. [LRCLIB](https://lrclib.net/docs.txt) can return a [Lyricsfile](https://github.com/tranxuanthang/lyricsfile/blob/main/SPECIFICATION.md) with measured words. Rimlight parses a subset of block-style YAML and falls back to LRC. Enable [AMLL](https://amll.dev/reference/http-api/native) in Settings → Lyrics for an additional community TTML lookup. Import a local Enhanced LRC or TTML file for the current song with Command-O.
 - **Line timing** displays a whole phrase at its line timestamp. This is the default for songs with no word data. Word-oriented styles can fall back to a line. Untimed text opens in a manual transcript.
@@ -61,13 +71,13 @@ Community coverage and timing vary with recording, language, spelling and song v
 
 ## Audio and performance
 
-Local pause keeps the audio graph ready for 1.5 seconds, then releases the analyzer and suspends the engine. Apple Music play/pause updates the local clock immediately and reconciles it with Music after the command returns. Artwork decoding stays off the serial Music executor.
+Local pause keeps the audio graph ready for 1.5 seconds, then releases the analyzer and suspends the engine. Play and pause update the local clock immediately. If the player reports playback at a stationary position during loading, Rimlight holds the lyric and beat clock until the playhead advances. Artwork decoding stays off the serial Music executor.
 
 System beats is opt-in on every launch. [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
 
 The HAL callback in Audio/Capture.c copies mono Float32 into a bounded single-producer/single-consumer buffer. It allocates nothing, never waits for the renderer and drops incoming visualization samples when full. A separate worker reads every 16 ms, discards stale backlog, measures bass, midrange and treble levels every 10 ms and optionally computes a Hann-windowed 2,048-point FFT for 32 bands. The three bands have independent thresholds and retrigger intervals. A continuous level envelope keeps softer passages moving between attacks. Pulse-only effects avoid the FFT. Frequent queue drops disable analysis. Audio samples stay in memory. If a device still glitches when capture starts, disable the waveform switch. Cue-driven visuals remain available.
 
-Settings → Performance separates frame rate from render resolution. The defaults are 30 fps and High. Choose Smooth for up to 60 fps. Native display uses the window’s backing scale, including when moving to a different screen. Animated borders draw only the visible strips. Higher quality uses more memory and GPU time. Cover detail depends on the image Music supplies.
+Settings → Performance separates frame rate from render resolution. The defaults are 30 fps and High. Choose Smooth for up to 60 fps. Native display uses the window’s backing scale, including when moving to a different screen. Animated borders draw only the visible strips. Higher quality uses more memory and GPU time. Cover detail depends on the image the player supplies.
 
 | Resolution | 3D side | Animated border span | Artwork decode limit |
 | --- | --- | --- | --- |
@@ -92,7 +102,7 @@ Run `./test.sh --sample` from a normal Mac terminal for the local playback integ
 
 Use `./test.sh --metal` to render every 3D effect at two audio levels in an offscreen GPU texture.
 
-The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session where Music's scripting dictionary is available.
+The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session to compile the Apple Music scripts and, if installed, the Spotify scripts. Run `./test.sh --spotify-live` only with a song open in Spotify. It checks live playback, loads cover art and performs the usual LRCLIB lookup without changing playback or recording audio.
 
 - App, Commands, Settings and Controls own windows, the menu bar and the SwiftUI popover. Preferences maintains shared state and persists customization.
 - Session owns playback polling, cancellation and source changes. LocalPlayer manages the audio graph. LocalFiles handles metadata, file selection and queue state. Library and LibraryView manage saved music folders, indexing and search. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
@@ -103,4 +113,4 @@ Tests use generated cues and tones. Capture tests exercise buffer wraparound, a 
 
 ## Sharing
 
-The ZIP contains an ad-hoc signed app and quick-start instructions. No purchase, activation server or subscription is required. A downloaded build may be blocked by Gatekeeper. See [Apple's distribution guide](https://developer.apple.com/macos/distribution/) for Developer ID signing and notarization. A DMG is another container for the same app. It does not change signing requirements. Review provider terms and content rights before public distribution.
+The ZIP contains an ad-hoc signed app and quick-start instructions. No purchase, activation server or subscription is required. A downloaded build may be blocked by Gatekeeper. See [Apple's distribution guide](https://developer.apple.com/macos/distribution/) for Developer ID signing and notarization. A DMG is another container for the same app. It does not change signing requirements. Review provider terms and content rights before public distribution. The [Spotify Developer Policy](https://developer.spotify.com/policy) restricts combining Spotify Platform content with third-party lyrics and synchronized visuals. How the [Developer Terms](https://developer.spotify.com/terms) apply to the desktop app’s AppleScript interface remains unconfirmed.
