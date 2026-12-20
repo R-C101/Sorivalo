@@ -51,6 +51,17 @@ actor Music {
         }
     }
 
+    // A player previously denied permission may have been enabled in
+    // System Settings. Never launch it or show a dialog just to find out.
+    func automationAllowed(for source: PlaybackSource) -> Bool {
+        guard !Task.isCancelled, let id = source.bundleID,
+            !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty
+        else { return false }
+        let target = NSAppleEventDescriptor(bundleIdentifier: id)
+        return AEDeterminePermissionToAutomateTarget(
+            target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), false) == noErr
+    }
+
     func checkAutomation(for source: PlaybackSource) throws {
         _ = try execute(.access, for: source)
     }

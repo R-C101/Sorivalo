@@ -126,14 +126,18 @@ final class Preferences: ObservableObject {
         set { defaults.set(newValue, forKey: "rememberSystemBeats") }
     }
 
-    // Authorization may change outside the app. Never persist a permission guess.
+    // Remember refusals so reopening the app does not retry them. A saved
+    // preference never grants access. macOS authorizes every connection.
     @Published private var blockedPlayers = Set<PlaybackSource>()
     func setBlocked(_ blocked: Bool, for source: PlaybackSource) {
         guard source.isExternal, blocked != blockedPlayers.contains(source) else { return }
         if blocked { blockedPlayers.insert(source) } else { blockedPlayers.remove(source) }
+        defaults.set(blockedPlayers.compactMap(\.bundleID).sorted(), forKey: "blockedPlayers")
     }
 
-    @Published var audioBlocked = false
+    @Published var audioBlocked: Bool {
+        didSet { defaults.set(audioBlocked, forKey: "audioBlocked") }
+    }
     @Published var missingSignal = false
     var transportBlocked: Bool { blockedPlayers.contains(source) }
     var canStartBeats: Bool { source.isExternal && !connecting && !transportBlocked && !audioBlocked }
@@ -150,6 +154,12 @@ final class Preferences: ObservableObject {
             "sensitivity": Reactivity.defaultSensitivity, "autoHide": true, "brightness": 1.0, "artwork": true,
             "lightweight": true, "autoVisuals": true, "showWordLine": true,
         ])
+        let denied = Set(defaults.stringArray(forKey: "blockedPlayers") ?? [])
+        blockedPlayers = Set(PlaybackSource.allCases.filter { player in
+            guard let id = player.bundleID else { return false }
+            return denied.contains(id)
+        })
+        audioBlocked = defaults.bool(forKey: "audioBlocked")
         shuffleLyrics = defaults.bool(forKey: "shuffleLyrics")
         shuffleOrb = defaults.bool(forKey: "shuffleOrb")
         shuffleLights = defaults.bool(forKey: "shuffleLights")

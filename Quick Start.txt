@@ -1,13 +1,13 @@
-Rimlight 0.9.3 for Mac
+Rimlight 0.9.4 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
 Open Rimlight.app. Click the opening title to skip it. Choose Title and sound, Title only or Off under Settings → General → On launch. Opening a song in Finder skips the intro. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
 
-Apple Music and Spotify each need Automation permission to read the song and control playback. If access is denied, enable the selected app under Rimlight in Privacy & Security → Automation, then retry. Live system beats need a separate permission to analyze Mac audio. With that feature off, lighting follows lyric cues. The local player and silent preview need neither permission.
+Apple Music and Spotify each need Automation permission to read the song and control playback. Rimlight remembers denied access separately for each player. To restore access, enable the player under Rimlight in Privacy & Security → Automation and return to Rimlight. If needed, retry in Settings → General. Live system beats need a separate permission to analyze Mac audio. With that feature off, lighting follows lyric cues. The local player and silent preview need neither permission.
 
 Play local music
-Use File → Add Music Folder (Command-D) to choose one or more folders. Your library remembers them and scans subfolders for MP3, WAV, AIFF, FLAC, AAC, M4A and CAF files. Open your library with Command-4. Search filenames and folders. Click a song to play from that point in the list, or click Play All. Refresh to find new songs. Removing a folder from the library leaves the files on disk.
+Use File → Add Music Folder (Command-D) to choose one or more folders. Your library remembers them with read-only folder bookmarks where supported and scans subfolders for MP3, WAV, AIFF, FLAC, AAC, M4A and CAF files. Open your library with Command-4. Search filenames and folders. Click a song to play from that point in the list, or click Play All. Refresh to find new songs. Removing a folder from the library leaves the files on disk.
 
 For one-time playback, drop audio files onto the player or press Command-L. Opening files starts playback and replaces the queue. Choose several files together to play them in order. The list button shows the queue. Drag the timeline to seek. Rimlight does not pause other apps when you open a file.
 

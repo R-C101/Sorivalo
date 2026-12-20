@@ -14,7 +14,7 @@ The welcome screen starts with Ferrofluid, Words and Coastline. Reopening setup 
 
 ## Apple Music and Spotify
 
-Start a song in the Music or Spotify desktop app and select the matching source in the player, Playback menu or Settings → General. Allow Rimlight to control that app when macOS asks. Each player has its own Automation permission. If you decline, enable the player under System Settings → Privacy & Security → Automation → Rimlight and retry in General.
+Start a song in the Music or Spotify desktop app and select the matching source in the player, Playback menu or Settings → General. Allow Rimlight to control that app when macOS asks. Each player has its own Automation permission. Rimlight remembers denials independently for Music, Spotify and system audio. If you decline, enable the player under System Settings → Privacy & Security → Automation → Rimlight. Rimlight silently rechecks a previously denied player when it opens or when you return to Rimlight. General also offers an explicit retry. macOS remains the authority for each grant.
 
 Rimlight follows one Mac app at a time using AppleScript. Play, pause, previous and next go to the selected app. Sign in directly in Spotify. This integration needs no Spotify Web API account and does not follow a browser tab. Spotify provides an artwork URL. Rimlight downloads the cover from Spotify’s image servers. Both players use separate lyric sources as described below.
 
@@ -102,6 +102,10 @@ With Xcode selected, from the project directory run
 ./build.sh
 open Rimlight.app
 ```
+
+For a consistent development signature across builds, set `RIMLIGHT_SIGN_IDENTITY` to the same valid Apple Development identity in your keychain before running `./build.sh`. With no identity specified, development builds use ad hoc signing. This script does not notarize the app.
+
+Run `./test.sh --bookmarks` in a normal Mac session to verify read-only folder access using temporary test directories. Saved library paths upgrade on the next scan. Removing a folder removes its bookmark. Existing paths remain usable on volumes without bookmark support.
 
 Run `./test.sh --sample` from a normal Mac terminal for the local playback integration test. This uses manual rendering to memory with Apple’s installed audio components. It produces no speaker output. Use `./test.sh --local /path/to/song.mp3` for an additional non-silent track over two seconds long.
 

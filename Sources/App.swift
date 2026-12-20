@@ -108,6 +108,9 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(motionChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(playerLaunched(_:)),
+            name: NSWorkspace.didLaunchApplicationNotification, object: nil)
         if !defaults.setupComplete && pendingFiles.isEmpty {
             let main = NSMenu()
             let menu = NSMenu(title: "Rimlight")
@@ -234,7 +237,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             Task {
                 do {
                     try await session.checkMusicAccess(for: source)
-                    defaults.setBlocked(false, for: source)
+                    session.confirmedPlayerAccess(source)
                     if defaults.source == source { session.reload() }
                 } catch Music.Failure.notInstalled {
                     guard defaults.source == source else { return }
@@ -377,6 +380,18 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showOverlay()
         }
     }
+    @objc private func playerLaunched(_ notification: Notification) {
+        guard setupWindow == nil, defaults.transportBlocked,
+            let player = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            player.bundleIdentifier == defaults.source.bundleID
+        else { return }
+        session.recheckPlayerAccess()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if setupWindow == nil && defaults.transportBlocked { session.recheckPlayerAccess() }
+    }
+
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         if panel.isVisible, let screen = panel.screen ?? NSScreen.main {
             panel.setFrame(screen.frame, display: true)

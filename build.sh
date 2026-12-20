@@ -18,7 +18,8 @@ xcrun lipo -create .build/Rimlight-arm64 .build/Rimlight-x86_64 -output "$app/Co
 .build/Rimlight-"$(uname -m)" --icon
 cp .build/Launch.wav "$app/Contents/Resources/Launch.wav"
 cp .build/Rimlight.icns "$app/Contents/Resources/Rimlight.icns"
-codesign --force --sign - --timestamp=none "$app"
+# A consistent Apple signing identity lets macOS recognize local updates.
+codesign --force --sign "${RIMLIGHT_SIGN_IDENTITY:--}" --timestamp=none "$app"
 codesign --verify --strict --all-architectures "$app"
 if [ "${1:-}" = "--stage" ]; then exit 0; fi
 ./package.sh

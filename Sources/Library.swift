@@ -15,6 +15,8 @@ final class MusicLibrary: ObservableObject {
 
     private let defaults: UserDefaults
     private static let key = "musicFolders"
+    private static let bookmarkKey = "musicFolderBookmarks"
+    private var grants = [URL: FolderAccess]()
     private var index = FolderScan()
     private var scanTask: Task<Void, Never>?
     private var filterTask: Task<Void, Never>?
@@ -52,6 +54,10 @@ final class MusicLibrary: ObservableObject {
 
     private func saveFolders() {
         defaults.set(folders.map(\.path), forKey: Self.key)
+        let retained = Set(folders.map(\.path))
+        grants = grants.filter { retained.contains($0.key.path) }
+        let saved = defaults.dictionary(forKey: Self.bookmarkKey) ?? [:]
+        defaults.set(saved.filter { retained.contains($0.key) }, forKey: Self.bookmarkKey)
         // Don't expose removed folders while their replacements are scanning.
         index = FolderScan()
         songs = []
@@ -65,10 +71,34 @@ final class MusicLibrary: ObservableObject {
         isFiltering = false
         isScanning = !folders.isEmpty
         guard isScanning else { return }
+        let saved = defaults.dictionary(forKey: Self.bookmarkKey) as? [String: Data] ?? [:]
         scanTask = Task.detached(priority: .utility) { [weak self, folders] in
-            guard let result = FolderScan.read(folders) else { return }
+            var resolved = [FolderAccess]()
+            var seen = Set<URL>()
+            for folder in folders {
+                guard !Task.isCancelled else { return }
+                let access = FolderAccess(folder, saved: saved[folder.path])
+                if seen.insert(access.url).inserted { resolved.append(access) }
+            }
+            // Persist grants before a potentially long recursive scan.
+            await self?.remember(resolved)
+            guard let result = FolderScan.read(resolved.map(\.url)) else { return }
             await self?.publish(result)
         }
+    }
+
+    private func remember(_ access: [FolderAccess]) {
+        guard !Task.isCancelled else { return }
+        grants = Dictionary(uniqueKeysWithValues: access.map { ($0.url, $0) })
+        let updated = access.map(\.url)
+        if folders != updated {
+            folders = updated
+            defaults.set(folders.map(\.path), forKey: Self.key)
+            if let selectedFolder, !updated.contains(selectedFolder) { self.selectedFolder = nil }
+        }
+        var bookmarks = [String: Data]()
+        for grant in access { bookmarks[grant.url.path] = grant.bookmark }
+        defaults.set(bookmarks, forKey: Self.bookmarkKey)
     }
 
     private func publish(_ result: FolderScan) {

@@ -30,8 +30,21 @@ func testPermissions() {
     let next = Preferences(defaults: store)
     next.source = .apple
     expect(
-        next.setupComplete && !next.transportBlocked && !next.audio && !next.audioBlocked,
-        "remember welcome completion without caching access or re-enabling capture")
+        next.setupComplete && next.transportBlocked && !next.audio && !next.audioBlocked,
+        "remember Music denial across launch without enabling capture")
+    next.source = .spotify
+    expect(!next.transportBlocked, "Spotify access is independent across launch")
+    next.setBlocked(false, for: .apple)
+    next.setBlocked(true, for: .spotify)
+    next.audioBlocked = true
+    let retry = Preferences(defaults: store)
+    expect(
+        retry.transportBlocked && retry.audioBlocked, "remember Spotify and system audio denials independently")
+    retry.source = .apple
+    expect(!retry.transportBlocked && !retry.canStartBeats, "successful Music retry clears only Music denial")
+    retry.audioBlocked = false
+    let allowed = Preferences(defaults: store)
+    expect(allowed.canStartBeats && !allowed.audio, "remember cleared denials without starting capture")
     expect(
         OutputTap.Failure(code: kAudioDevicePermissionsError).isPermissionError
             && !OutputTap.Failure(code: kAudioHardwareBadDeviceError).isPermissionError,
@@ -116,7 +129,22 @@ func testRememberedBeats() {
     expect(
         next.audioBlocked && !next.audio && !next.rememberSystemBeats,
         "denial prevents future automatic attempts")
+    let denied = Preferences(defaults: store)
+    expect(denied.audioBlocked && !denied.canStartBeats, "show retry after a denied audio grant on relaunch")
     let attempts = tap.starts
     restored.apply()
     expect(tap.starts == attempts, "a failed connection never loops")
+
+    next.audioBlocked = false
+    next.rememberSystemBeats = true
+    next.setBlocked(true, for: .apple)
+    next.source = .apple
+    restored.apply()
+    expect(next.transportBlocked && tap.starts == attempts, "saved player denial prevents automatic capture")
+    restored.confirmedPlayerAccess(.spotify)
+    expect(next.transportBlocked && tap.starts == attempts, "a late grant cannot reconnect a different player")
+    restored.confirmedPlayerAccess(.apple)
+    expect(!next.transportBlocked && tap.starts == attempts + 1, "confirmed access restores saved beats once")
+    tap.completion?(nil)
+    expect(next.audio && !Preferences(defaults: store).transportBlocked, "cleared player denial survives quit")
 }

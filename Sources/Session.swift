@@ -189,11 +189,33 @@ final class ListeningSession {
         startPolling()
     }
 
+    func recheckPlayerAccess() {
+        guard preferences.transportBlocked, source == preferences.source else { return }
+        startPolling()
+    }
+
+    // Called after either a silent OS check or an explicit Retry. An old
+    // result may clear its own denial, but never start another player's tap.
+    func confirmedPlayerAccess(_ player: PlaybackSource) {
+        guard player.isExternal else { return }
+        preferences.setBlocked(false, for: player)
+        guard source == player, preferences.source == player else { return }
+        if preferences.rememberSystemBeats { setSystemBeats(true) }
+    }
+
     private func startPolling() {
         guard transportTask == nil else { return }
         polling?.cancel()
         let player = preferences.source
+        let previouslyDenied = preferences.transportBlocked
+        if previouslyDenied { waiting("Allow \(player.appName) in Automation settings") }
         polling = Task { [weak self] in
+            if previouslyDenied {
+                guard let self, await self.music.automationAllowed(for: player),
+                    !Task.isCancelled, self.preferences.source == player
+                else { return }
+                self.confirmedPlayerAccess(player)
+            }
             while !Task.isCancelled {
                 guard let self else { return }
                 var interval = 0.45
@@ -361,6 +383,10 @@ final class ListeningSession {
                 if direction == 0, self.current != nil {
                     self.clock.toggle(at: self.now)
                     self.preferences.playing = self.clock.playing
+                }
+                if case Music.Failure.permission = error {
+                    self.preferences.setBlocked(true, for: player)
+                    self.stopAudio()
                 }
                 self.onError?(
                     "Playback unavailable",

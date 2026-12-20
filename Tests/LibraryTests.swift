@@ -49,6 +49,12 @@ func testLibrary() async throws {
     try await wait(library)
     expect(
         library.songs.count == 3 && library.incomplete.isEmpty, "latest folder scan supersedes pending scans")
+    if CommandLine.arguments.contains("--bookmarks") {
+        let saved = defaults.dictionary(forKey: "musicFolderBookmarks") as? [String: Data]
+        expect(saved?.count == 3, "one read-only bookmark per selected folder")
+        let grant = FolderAccess(collection, saved: saved?[collection.path])
+        expect(grant.url == collection && grant.bookmark != nil, "resolve a selected music folder")
+    }
     let restored = MusicLibrary(defaults: defaults)
     try await wait(restored)
     expect(
@@ -75,9 +81,22 @@ func testLibrary() async throws {
     expect(
         restored.selectedFolder == nil && restored.songs.count == 2 && manager.fileExists(atPath: other.path),
         "removing a folder resets the filter without touching files")
+    if CommandLine.arguments.contains("--bookmarks") {
+        let saved = defaults.dictionary(forKey: "musicFolderBookmarks") as? [String: Data]
+        expect(saved?.count == 2 && saved?[other.path] == nil, "removing a folder forgets only its grant")
+    }
     restored.removeFolder(collection)
     restored.removeFolder(album)
     expect(
         restored.songs.isEmpty && MusicLibrary(defaults: defaults).folders.isEmpty,
         "removing the last folder clears the index and remembered locations")
+    expect(defaults.dictionary(forKey: "musicFolderBookmarks")?.isEmpty == true, "remove unused folder grants")
+    defaults.set([other.path], forKey: "musicFolders")
+    let legacy = MusicLibrary(defaults: defaults)
+    try await wait(legacy)
+    expect(legacy.songs.count == 2, "older path-only libraries remain usable")
+    if CommandLine.arguments.contains("--bookmarks") {
+        let saved = defaults.dictionary(forKey: "musicFolderBookmarks") as? [String: Data]
+        expect(saved?[other.path] != nil, "upgrade existing paths to read-only bookmarks")
+    }
 }
