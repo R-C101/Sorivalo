@@ -111,6 +111,7 @@ runPresentationTests()
 runResolutionTests()
 
 testStyles()
+testStyleTour()
 testPermissions()
 testRememberedBeats()
 try testLaunchCue()

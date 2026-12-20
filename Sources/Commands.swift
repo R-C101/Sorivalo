@@ -60,6 +60,9 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
             p.visualizerOnly.toggle()
         }
         item(menu, "Full Screen Visualizer") { [weak owner] in owner?.run(.fullVisualizer) }
+        item(menu, "Style Tour (24 Seconds)", "5", checked: { [session] in session.touring }) {
+            [session] in session.toggleTour()
+        }
         let backgrounds = submenu(menu, "Background")
         for option in Backdrop.allCases {
             item(backgrounds, option.rawValue, checked: { [p] in p.background == option }) { [p] in

@@ -73,7 +73,13 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            if let notice = p.notice, notice.showsBriefly, !p.visualizerOnly,
+            if let caption = p.tourCaption {
+                Text(caption)
+                    .font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(.black.opacity(0.66), in: Capsule())
+                    .help("Press ⌘5 to end the tour.")
+            } else if let notice = p.notice, notice.showsBriefly, !p.visualizerOnly,
                 p.visibleLyrics != .off || p.transportBlocked || !p.playing
             {
                 PlaybackHint(notice: notice, reduced: p.reduceMotion)

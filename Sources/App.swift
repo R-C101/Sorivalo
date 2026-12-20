@@ -427,7 +427,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = overlay ? dock : canvas
         let f = session.frame(at: now)
         let hide =
-            defaults.autoHide && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
+            defaults.autoHide && !session.touring && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
             && now - lastMove > 3
             && (NSApp.keyWindow === window || !NSApp.isActive)
             && (f.visualizerOnly || !footer.frame.contains(window.mouseLocationOutsideOfEventStream))
