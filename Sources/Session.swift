@@ -5,7 +5,8 @@ import Cocoa
 @MainActor
 final class ListeningSession {
     let preferences: Preferences
-    private let music = Music()
+    private let music: any ExternalPlayer
+    private let findLyrics: @Sendable (Track, Bool) async throws -> Score
     private let tap: any SystemAudioInput
     private var audioGeneration = 0
     private var lastSignalTime = 0.0
@@ -27,7 +28,6 @@ final class ListeningSession {
     private var localMetadata: Task<Void, Never>?
     private var localOverride = false
     private var selectedURL: URL?
-    private var localReady = false
     private var localHasCover = false
     private var queue: LocalQueue { preferences.queue }
     private var motionReduced = false
@@ -38,7 +38,15 @@ final class ListeningSession {
     var onSleeve: ((Sleeve?) -> Void)?
     var onError: ((String, String) -> Void)?
 
-    init(_ preferences: Preferences, tap: any SystemAudioInput = OutputTap()) {
+    init(
+        _ preferences: Preferences, tap: any SystemAudioInput = OutputTap(),
+        music: any ExternalPlayer = Music(),
+        findLyrics: @escaping @Sendable (Track, Bool) async throws -> Score = {
+            try await Lyrics.fetch($0, useAMLL: $1)
+        }
+    ) {
+        self.music = music
+        self.findLyrics = findLyrics
         self.tap = tap
         self.preferences = preferences
         player.onEnded = { [weak self] in
@@ -79,7 +87,7 @@ final class ListeningSession {
             stop()
             current = nil
             selectedURL = nil
-            p.missingLocalTiming = false
+            p.notice = nil
             p.songStyles = SongStyles()
             source = p.source
             state = Frame()
@@ -90,7 +98,7 @@ final class ListeningSession {
             switch p.source {
             case .apple, .spotify:
                 failures = 0
-                waiting("Connecting to \(p.source.rawValue)…")
+                waiting(.connecting(p.source))
                 startPolling()
             case .local:
                 original = Score()
@@ -123,7 +131,9 @@ final class ListeningSession {
 
     private func updatePresentation() {
         let p = preferences
-        let automatic = p.automaticStage
+        // Resolve from the entire score, never from the instantaneous cue.
+        // Instrumental breaks in a timed song must keep the last word.
+        let automatic = p.autoVisuals && p.source != .preview && state.score.cues.isEmpty
         let solo = automatic && p.visibleOrb != .off
         state.configurePresentation(
             orb: p.visibleOrb, lyrics: automatic ? .off : p.visibleLyrics,
@@ -139,8 +149,7 @@ final class ListeningSession {
     private func display(_ raw: Score) {
         original = raw
         state.score = state.estimateWords ? raw.estimated(using: algorithm) : raw.lineSynced()
-        let missing = preferences.source == .local && current != nil && localReady && raw.cues.isEmpty
-        if missing != preferences.missingLocalTiming { preferences.missingLocalTiming = missing }
+        if !raw.cues.isEmpty { preferences.notice = nil }
         updatePresentation()
         quality = state.score.quality
         preferences.transcript = raw.plain
@@ -148,7 +157,8 @@ final class ListeningSession {
         preferences.timing = preferences.source == .preview ? "Preview · simulated timing" : origin + quality
     }
 
-    private func waiting(_ message: String) {
+    private func waiting(_ notice: PlaybackNotice) {
+        guard current != nil || preferences.notice != notice else { return }
         lookup?.cancel()
         cover?.cancel()
         if current != nil { onSleeve?(nil) }
@@ -157,8 +167,8 @@ final class ListeningSession {
         preferences.playing = false
         state.track = Track(name: "Rimlight", artist: preferences.source.rawValue, album: "", duration: 0)
         state.source = preferences.source.rawValue
-        state.message = message
-        if !original.cues.isEmpty || !original.plain.isEmpty { display(Score()) }
+        display(Score())
+        preferences.notice = notice
     }
 
     func checkMusicAccess(for player: PlaybackSource) async throws {
@@ -208,7 +218,7 @@ final class ListeningSession {
         polling?.cancel()
         let player = preferences.source
         let previouslyDenied = preferences.transportBlocked
-        if previouslyDenied { waiting("Allow \(player.appName) in Automation settings") }
+        if previouslyDenied { waiting(.permission(player)) }
         polling = Task { [weak self] in
             if previouslyDenied {
                 guard let self, await self.music.automationAllowed(for: player),
@@ -232,20 +242,14 @@ final class ListeningSession {
                     if case Music.Failure.permission = error {
                         self.preferences.setBlocked(true, for: player)
                         self.stopAudio()
-                        self.waiting("Allow \(player.appName) in Automation settings")
+                        self.waiting(.permission(player))
                         return
                     }
-                    if self.current == nil || self.failures >= 3 {
-                        switch error {
-                        case Music.Failure.notInstalled:
-                            self.waiting("Install the \(player.appName) app to connect")
-                            interval = 5
-                        case Music.Failure.idle: self.waiting("Play a song in \(player.appName)")
-                        case Music.Failure.unavailable(let code, let reason):
-                            self.waiting(String(reason.prefix(72)))
-                            self.state.source = "\(player.appName) error \(code)"
-                        default: self.waiting("Couldn’t read \(player.appName) · ⌘R to retry")
-                        }
+                    let notice = PlaybackNotice.playerIssue(error, source: player)
+                    if case .install = notice { interval = 5 }
+                    // Bridge one transient failed read while the player switches tracks.
+                    if self.current == nil || self.failures >= 2 || notice != .play(player) {
+                        self.waiting(notice)
                     }
                 }
                 try? await Task.sleep(for: .seconds(interval))
@@ -273,30 +277,33 @@ final class ListeningSession {
     private func fetch(_ track: Track) {
         guard preferences.source.isExternal || (preferences.source == .local && onlineLocal) else { return }
         lookup?.cancel()
-        state.message = preferences.source.isExternal && state.score.cues.isEmpty ? "Looking up lyrics…" : ""
-        lookup = Task { [weak self, community] in
+        if state.score.cues.isEmpty { preferences.notice = .looking }
+        lookup = Task { [weak self, community, findLyrics] in
             do {
-                let score = try await Lyrics.fetch(track, useAMLL: community)
+                let score = try await findLyrics(track, community)
                 guard let self, !Task.isCancelled, self.current == track else { return }
-                if self.preferences.source == .local {
-                    let keepExisting =
-                        score.cues.isEmpty && (!self.original.plain.isEmpty || score.plain.isEmpty)
-                    self.showLocalLyrics(keepExisting ? self.original : score)
-                    return
+                // A failed or partial refresh must not discard better local or
+                // imported timing, or an existing plain transcript.
+                if score.cues.isEmpty
+                    && (!self.original.cues.isEmpty
+                        || (score.plain.isEmpty && !self.original.plain.isEmpty))
+                {
+                    self.finishLookup(self.original)
+                } else {
+                    self.finishLookup(score)
                 }
-                self.display(score)
-                self.state.message =
-                    score.cues.isEmpty
-                    ? (score.plain.isEmpty ? "No synced lyrics" : "Untimed lyrics · Open transcript") : ""
             } catch {
                 guard let self, !Task.isCancelled, self.current == track else { return }
-                if self.preferences.source == .local {
-                    self.showLocalLyrics(self.original)
-                } else if self.state.score.cues.isEmpty {
-                    self.state.message = "Lyrics offline · ⌘R to retry"
+                if self.state.score.cues.isEmpty {
+                    self.preferences.notice = self.original.plain.isEmpty ? .offline : .plain
                 }
             }
         }
+    }
+
+    private func finishLookup(_ score: Score) {
+        display(score)
+        if score.cues.isEmpty { preferences.notice = score.plain.isEmpty ? .missing : .plain }
     }
 
     private func loadCover(_ track: Track) {
@@ -341,7 +348,6 @@ final class ListeningSession {
             }
             score.source = "Local file"
             self.display(score)
-            self.state.message = ""
         }
     }
 
@@ -388,10 +394,7 @@ final class ListeningSession {
                     self.preferences.setBlocked(true, for: player)
                     self.stopAudio()
                 }
-                self.onError?(
-                    "Playback unavailable",
-                    "Open \(player.appName) and allow Rimlight in System Settings → Privacy & Security → Automation."
-                )
+                self.waiting(.playerIssue(error, source: player))
             }
             guard self.transportRevision == revision else { return }
             self.transportTask = nil
@@ -544,7 +547,7 @@ extension ListeningSession {
     private func localIdle() {
         state.track = Track(name: "Local files", artist: "Rimlight", album: "", duration: 0)
         state.source = "Local files"
-        state.message = "Open Music Library with ⌘4"
+        preferences.notice = .library
         preferences.playing = false
         display(Score())
     }
@@ -554,7 +557,6 @@ extension ListeningSession {
         localMetadata?.cancel()
         lookup?.cancel()
         localOverride = false
-        localReady = false
         localHasCover = false
         queue.select(index)
         let url = queue.urls[index]
@@ -574,7 +576,7 @@ extension ListeningSession {
             state.coastline = Coastline()
             state.position = 0
             display(Score())
-            state.message = ""
+            preferences.notice = .looking
             loadFileMetadata()
             if play { try player.play() }
             preferences.playing = player.playing
@@ -583,15 +585,9 @@ extension ListeningSession {
                 player.stop()
                 current = nil
                 localIdle()
-                state.message = "Couldn’t open this file"
             }
             fileError(error)
         }
-    }
-
-    private func showLocalLyrics(_ lyrics: Score) {
-        display(lyrics)
-        state.message = ""
     }
 
     private func loadFileMetadata() {
@@ -606,16 +602,17 @@ extension ListeningSession {
             else { return }
             self.current = metadata.track
             self.state.track = metadata.track
-            self.localReady = true
             self.localHasCover = metadata.sleeve != nil
             self.onSleeve?(metadata.sleeve)
             if self.localOverride {
                 self.updatePresentation()
                 return
             }
-            self.showLocalLyrics(metadata.lyrics)
             if self.onlineLocal && metadata.lyrics.cues.isEmpty && !metadata.track.artist.isEmpty {
+                self.display(metadata.lyrics)
                 self.fetch(metadata.track)
+            } else {
+                self.finishLookup(metadata.lyrics)
             }
         }
     }

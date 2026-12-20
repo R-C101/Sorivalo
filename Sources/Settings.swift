@@ -215,7 +215,11 @@ private struct SettingsView: View {
             )
         }
         Section("Synchronization") {
-            LabeledContent("Current timing", value: p.timing)
+            if let notice = p.notice {
+                Text(notice.text)
+            } else {
+                LabeledContent("Current timing", value: p.timing)
+            }
             hint(
                 "Some songs mark each word, others only mark the start of each line. Estimates fill in the gaps but can miss long notes. Recorded word times always take priority."
             )
@@ -224,12 +228,12 @@ private struct SettingsView: View {
                 ForEach(WordAlgorithm.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.disabled(!p.estimate)
             Text(algorithmInfo).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-        Section("Local music") {
             Toggle("Show the visualizer when timing is missing", isOn: $p.autoVisuals)
             hint(
-                "Songs without timed lyrics use a centered 3D effect and lights. If you switched 3D off, it stays off. Plain lyrics are still available in the transcript."
+                "For all music sources, the scene takes center stage until timed lyrics return. If 3D is off, it stays off."
             )
+        }
+        Section("Local music") {
             hint(
                 "Rimlight checks the song and matching files next to it. For Song.wav, use Song.lrc or Song.ttml. Import to use a different file for this play."
             )

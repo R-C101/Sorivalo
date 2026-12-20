@@ -233,7 +233,6 @@ final class Canvas: NSView {
         let modeChanged = old?.lyrics != f.lyrics || old?.estimateWords != f.estimateWords
             || (f.lyrics.hasWordLine && old?.showWordLine != f.showWordLine)
             || (f.lyrics.usesWordMotion && old?.wordMotion != f.wordMotion)
-        let newMessage = old?.message != f.message
         let cue = f.visualCue
         let oldCue = old?.visualCue
         let cueChanged = oldCue != cue
@@ -243,19 +242,19 @@ final class Canvas: NSView {
                 return ended != ((old?.position ?? 0) + (old?.offset ?? 0) >= $0.end)
             } ?? false
         let redraw =
-            resize || trackChanged || modeChanged || newMessage || cueChanged || releaseChanged
+            resize || trackChanged || modeChanged || cueChanged || releaseChanged
             || old?.offset != f.offset || old?.reduced != f.reduced || artChanged
             || old?.lightweight != f.lightweight
 
         if !redraw {
-            guard let cue, let old, f.message.isEmpty, f.lyrics != .off, !f.reduced,
+            guard let cue, let old, f.lyrics != .off, !f.reduced,
                 f.animates(cue, since: old),
                 !f.lightweight || now - lastLyricTime >= 0.023
             else { return }
         }
         lastLyricTime = now
         if animate {
-            if modeChanged || newMessage || trackChanged {
+            if modeChanged || trackChanged {
                 lyric.dissolve(0.19)
             } else if cueChanged {
                 switch f.lyrics {

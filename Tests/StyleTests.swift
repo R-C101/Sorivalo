@@ -44,7 +44,6 @@ func testStyles() {
     p.light = .off
     expect(SongStyles.next(p) == SongStyles(), "manual off choices take priority over shuffle")
     p.source = .local
-    p.missingLocalTiming = true
     expect(p.visibleOrb == .off, "explicit 3D off survives a missing lyric file")
     expect(
         CustomColors.parse(" #0affC6 ") == 0x0affc6 && CustomColors.parse("00AA77") == 0xaa77

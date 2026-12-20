@@ -10,10 +10,18 @@ struct Track: Equatable, Sendable {
     static let sample = Track(name: "Afterglow", artist: "Low Orbit", album: "Horizon", duration: 20)
 }
 
+protocol ExternalPlayer: Sendable {
+    func automationAllowed(for source: PlaybackSource) async -> Bool
+    func checkAutomation(for source: PlaybackSource) async throws
+    func read(for source: PlaybackSource) async throws -> Music.Snapshot
+    func perform(_ action: Music.Action, for source: PlaybackSource) async throws
+    func artworkData(for source: PlaybackSource) async -> Data?
+}
+
 /// A player can wait on Apple Events or an Automation prompt for several seconds.
 /// A dedicated serial executor keeps that work off AppKit's main thread and
 /// prevents two operations from using the same AppleScript instance at once.
-actor Music {
+actor Music: ExternalPlayer {
     struct Snapshot: Sendable {
         let track: Track
         let position: Double
@@ -22,7 +30,7 @@ actor Music {
     }
 
     enum Failure: Error {
-        case idle
+        case idle, intermission
         case notInstalled
         case permission
         case unavailable(Int, String)
@@ -125,6 +133,9 @@ actor Music {
     static func snapshot(
         from reply: NSAppleEventDescriptor, at sampledAt: CFTimeInterval, source: PlaybackSource = .apple
     ) throws -> Snapshot {
+        if source == .spotify, reply.numberOfItems == 1, reply.atIndex(1)?.stringValue == "spotify:ad" {
+            throw Failure.intermission
+        }
         guard reply.numberOfItems == 6,
             let title = reply.atIndex(1)?.stringValue, !title.isEmpty
         else { throw Failure.idle }
@@ -169,9 +180,17 @@ actor Music {
                 timeout = 3
                 // The two dictionaries share these property names. A cloud
                 // track may lack an ID, album or artist while it loads.
+                let checkAd =
+                    player == .spotify
+                    ? """
+                    try
+                        if (id of current track as text) starts with "spotify:ad:" then return {"spotify:ad"}
+                    end try
+                    """ : ""
                 body = """
                     set playbackState to get player state
                     if playbackState is stopped then return {}
+                    \(checkAd)
                     set songTitle to get name of current track
                     if songTitle is missing value then return {}
                     set songArtist to ""

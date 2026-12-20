@@ -73,6 +73,12 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(spacing: 5) {
+            if let notice = p.notice, notice.showsBriefly, !p.visualizerOnly,
+                p.visibleLyrics != .off || p.transportBlocked || !p.playing
+            {
+                PlaybackHint(notice: notice, reduced: p.reduceMotion)
+                    .id(notice)
+            }
             if p.source == .local { FileScrubber(queue: p.queue, action: action) }
             HStack(spacing: 16) {
                 Menu {
@@ -173,6 +179,38 @@ struct ControlBar: View {
     }
 }
 
+/// One short explanation per change, even when a player is polled repeatedly.
+/// The same explanation stays available in Timing after the controls fade.
+private struct PlaybackHint: View {
+    let notice: PlaybackNotice
+    let reduced: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if visible {
+                Text(notice.text)
+                    .font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(.black.opacity(0.66), in: Capsule())
+                    .transition(.opacity)
+            }
+        }
+        .frame(minHeight: 0)
+        .allowsHitTesting(false)
+        .task {
+            let animation: Animation? = reduced || reduceMotion ? nil : .easeOut(duration: 0.2)
+            do {
+                try await Task.sleep(for: .milliseconds(320))
+                withAnimation(animation) { visible = true }
+                try await Task.sleep(for: .seconds(4))
+                withAnimation(animation) { visible = false }
+            } catch { return }
+        }
+    }
+}
+
 private struct Studio: View {
     @ObservedObject var p: Preferences
     @State var selected: ControlBar.Page
@@ -259,7 +297,7 @@ private struct Studio: View {
                         .secondary)
                 }
             case .sync:
-                Text(p.timing).font(.headline)
+                Text(p.notice?.text ?? p.timing).font(.headline)
                 Text(
                     "Word timing follows recorded cues. Line timing keeps the whole phrase visible. Estimates can drift on long notes."
                 ).font(.callout).foregroundStyle(.secondary)
@@ -269,7 +307,7 @@ private struct Studio: View {
                     Button("Earlier") { p.shift(0.1) }
                     Text(String(format: "%+.1f s", p.offset)).monospacedDigit().frame(width: 52)
                     Button("Reset") { p.offset = 0 }
-                }
+                }.disabled(p.notice != nil)
                 Divider()
                 Button("Open Settings…") { action(.settings) }
                 HStack {

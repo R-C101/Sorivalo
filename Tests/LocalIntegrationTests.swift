@@ -48,12 +48,12 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     let previousLight = prefs.visibleLight
     session.playLibrary([file, untagged], startingAt: 1, autoplay: false)
     for _ in 0..<100 {
-        if prefs.missingLocalTiming { break }
+        if prefs.notice == .missing { break }
         try await Task.sleep(for: .milliseconds(20))
     }
     let instrumental = session.frame(at: 0)
     expect(
-        instrumental.message.isEmpty && instrumental.visualizerOnly && instrumental.orb == .ferro
+        prefs.notice == .missing && instrumental.visualizerOnly && instrumental.orb == .ferro
             && instrumental.lyrics == .off && !prefs.visualizerOnly,
         "instrumental uses a temporary centered visualizer")
     expect(previousLight != instrumental.light, "new file shuffles enabled lights")
@@ -62,7 +62,7 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     expect(session.frame(at: 0).light == instrumental.light, "seeking and lyric reload leave styles unchanged")
     session.importLyrics(file.deletingPathExtension().appendingPathExtension("lrc"))
     for _ in 0..<100 {
-        if !prefs.missingLocalTiming { break }
+        if prefs.notice == nil { break }
         try await Task.sleep(for: .milliseconds(20))
     }
     let restored = session.frame(at: 0)

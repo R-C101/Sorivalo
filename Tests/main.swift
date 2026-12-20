@@ -117,6 +117,7 @@ try testLaunchCue()
 testProjectLinks()
 try await testDownloads()
 try testSpotify()
+try await testQuietFallback()
 if CommandLine.arguments.contains("--spotify-live") { try await testSpotifyPlayback() }
 if CommandLine.arguments.contains("--metal") {
     try testMetal()

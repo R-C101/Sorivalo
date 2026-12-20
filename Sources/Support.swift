@@ -75,7 +75,7 @@ struct SupportView: View {
         }
         Section("Playback help") {
             Text(
-                "If a song stays on the waiting screen, open the desktop player and check Automation access in welcome setup."
+                "Seeing only visuals? Open Timing to check for lyrics. For Apple Music or Spotify, check the selected player and Automation access in General."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Run welcome setup…") { action(.setup) }

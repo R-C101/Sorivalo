@@ -219,11 +219,6 @@ extension Stage {
                 text, CGRect(x: area.minX, y: y + dy * s, width: width, height: 0), size * s, color, face,
                 align: .center, scale: true)
         }
-        if f.lyrics == .off && f.track.duration > 0 { return }
-        if !f.message.isEmpty {
-            center(f.message, 0, 42, .white, bold)
-            return
-        }
         if f.lyrics == .off { return }
         let time = f.position + f.offset
         guard let line = Phrase(f.score, time, style: f.lyrics, reduced: f.reduced) else { return }

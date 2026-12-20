@@ -22,7 +22,6 @@ struct Frame {
     var position = 0.0
     var pulse = 0.5
     var offset = 0.0
-    var message = ""
     var source = "Silent preview"
     var status = "Simulated beats"
     var reduced = false

@@ -429,7 +429,6 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let hide =
             defaults.autoHide && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
             && now - lastMove > 3
-            && (f.visualizerOnly || f.message.isEmpty)
             && (NSApp.keyWindow === window || !NSApp.isActive)
             && (f.visualizerOnly || !footer.frame.contains(window.mouseLocationOutsideOfEventStream))
         if canvas.controls == hide {

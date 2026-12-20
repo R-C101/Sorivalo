@@ -48,9 +48,8 @@ final class Preferences: ObservableObject {
         }
     }
     @Published var autoVisuals: Bool { didSet { save(autoVisuals, "autoVisuals") } }
-    @Published var missingLocalTiming = false
+    @Published var notice: PlaybackNotice?
 
-    var automaticStage: Bool { source == .local && missingLocalTiming && autoVisuals }
     var visibleOrb: Orb {
         if orb != .off { return songStyles.orb ?? orb }
         if visualizerOnly {
