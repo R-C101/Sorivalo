@@ -47,7 +47,7 @@ extension Score {
                 result += estimator.cues(
                     line, start: time - offset, end: boundary, row: i, explicitEnd: clear)
             }
-            if result.count > 100_000 { return Score() }
+            if Task.isCancelled || result.count > cueLimit { return Score() }
         }
         return Score(cues: result)
     }

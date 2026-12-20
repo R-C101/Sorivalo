@@ -282,12 +282,7 @@ final class ListeningSession {
                 if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
                 guard !Task.isCancelled else { return }
                 if let data = await music.artworkData(for: player), !Task.isCancelled,
-                    let sleeve = await Task.detached(
-                        priority: .userInitiated,
-                        operation: {
-                            Artwork.decode(data, maxPixels: limit).map(Sleeve.init)
-                        }
-                    ).value
+                    let sleeve = await ArtworkDecoder.shared.sleeve(data, limit: limit)
                 {
                     guard let self, !Task.isCancelled, self.current == track else { return }
                     self.onSleeve?(sleeve)
@@ -307,9 +302,7 @@ final class ListeningSession {
         lookup?.cancel()
         if preferences.source == .local { localOverride = true }
         lookup = Task { [weak self] in
-            let score = await Task.detached {
-                LocalMetadata.timedLyrics(at: url, duration: track.duration)
-            }.value
+            let score = await LocalMetadata.importLyrics(at: url, duration: track.duration)
             guard let self, !Task.isCancelled else { return }
             guard var score, !score.cues.isEmpty else {
                 self.onError?("No timed lyrics found", "Use a UTF-8 LRC or TTML file smaller than 2 MB.")

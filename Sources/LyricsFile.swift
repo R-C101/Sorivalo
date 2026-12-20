@@ -89,6 +89,7 @@ extension Score {
                         start: start, end: max(start + 0.01, end), text: text, line: title, measured: true,
                         row: i))
             }
+            guard !Task.isCancelled, cues.count <= cueLimit else { return nil }
         }
         guard cues.contains(where: \.measured) else { return nil }
         return Score(cues: cues.sorted { $0.start < $1.start })

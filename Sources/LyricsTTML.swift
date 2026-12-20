@@ -100,6 +100,9 @@ private final class TimedText: NSObject, XMLParserDelegate {
             if !part.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { spans.append(part) }
             word = nil
         } else if tag == "p", let verse = line {
+            defer {
+                if Task.isCancelled || cues.count > Score.cueLimit { parser.abortParsing() }
+            }
             let title = verse.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             line = nil
             guard !title.isEmpty else { return }

@@ -25,6 +25,20 @@ func gradient(_ colors: [Color], _ stops: [CGFloat]? = nil) -> CGGradient {
         locations: stops)!
 }
 
+/// Serialize large decodes across sources. A rapid skip cancels queued
+/// work before it allocates a thumbnail, including at native resolution.
+actor ArtworkDecoder {
+    static let shared = ArtworkDecoder()
+
+    func sleeve(_ data: Data, limit: Int) -> Sleeve? {
+        guard !Task.isCancelled else { return nil }
+        return autoreleasepool {
+            guard let image = Artwork.decode(data, maxPixels: limit), !Task.isCancelled else { return nil }
+            return Sleeve(image)
+        }
+    }
+}
+
 enum Artwork {
     /// Decode away from the first draw, which can otherwise stall on a 4K cover.
     static func decode(_ data: Data, maxPixels: Int) -> CGImage? {

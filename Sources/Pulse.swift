@@ -110,18 +110,16 @@ final class OutputTap: @unchecked Sendable {
         private var detector: RhythmDetector
         private let tuning: OSAllocatedUnfairLock<Reactivity>
         private let spectrum: Spectrum
-        private let timer = DispatchSource.makeTimerSource(
-            queue: DispatchQueue(label: "Rimlight.DSP", qos: .utility))
-        private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: 16384)
+        private let timer: DispatchSourceTimer
+        private let scratch: UnsafeMutablePointer<Float>
         private let limit: Int
 
         init?(rate: Double, tuning: OSAllocatedUnfairLock<Reactivity>, local: Bool = false) {
             self.tuning = tuning
-            guard let fifo = RimQueueCreate() else {
-                scratch.deallocate()
-                return nil
-            }
+            guard let fifo = RimQueueCreate() else { return nil }
             self.fifo = fifo
+            scratch = .allocate(capacity: 16384)
+            timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "Rimlight.DSP", qos: .utility))
             detector = RhythmDetector(rate: rate)
             spectrum = Spectrum(rate: rate)
             limit = local ? 16384 : min(16384, max(2048, Int(rate * 0.06)))

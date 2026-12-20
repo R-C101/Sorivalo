@@ -13,6 +13,7 @@ struct Cue: Equatable {
 
 /// Immutable so timing classification is paid once, never in a frame callback.
 struct Score {
+    static let cueLimit = 100_000
     let cues: [Cue]
     let wordSteps: [WordStep]
     let quality: String

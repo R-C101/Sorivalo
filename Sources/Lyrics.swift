@@ -162,8 +162,6 @@ enum Lyrics {
         return score
     }
 
-    private static let session = URLSession(configuration: .ephemeral)
-
     private static func get<T: Decodable>(
         _ path: String, _ fields: [URLQueryItem],
         timeout: Double = 6
@@ -176,13 +174,13 @@ enum Lyrics {
         guard let url = parts?.url else { throw URLError(.badURL) }
         var request = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.setValue("Rimlight/0.7 (macOS)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        try Task.checkCancellation()
-        switch (response as? HTTPURLResponse)?.statusCode {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        request.setValue("Rimlight/\(version) (macOS)", forHTTPHeaderField: "User-Agent")
+        let (data, status) = try await BoundedDownload.fetch(request, maxBytes: 7_999_999)
+        switch status {
         case 404: return nil
         case 429: throw URLError(.resourceUnavailable)
-        case 200 where data.count < 8_000_000: return try JSONDecoder().decode(T.self, from: data)
+        case 200: return try JSONDecoder().decode(T.self, from: data)
         default: throw URLError(.badServerResponse)
         }
     }

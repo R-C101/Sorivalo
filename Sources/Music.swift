@@ -67,15 +67,15 @@ actor Music {
     func artworkData(for source: PlaybackSource) async -> Data? {
         guard let result = try? execute(.cover, for: source) else { return nil }
         if source == .apple { return result.data }
-        guard let value = result.stringValue, let url = URL(string: value), SpotifyCover.allows(url)
-        else { return nil }
+        guard let value = result.stringValue, let url = URL(string: value) else { return nil }
         // Awaiting the CDN leaves the actor free to poll and handle transport.
         let request = URLRequest(url: url, timeoutInterval: 5)
-        guard let (data, response) = try? await SpotifyCover.session.data(for: request),
-            !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200,
-            data.count <= 32_000_000
+        guard
+            let response = try? await BoundedDownload.fetch(
+                request, maxBytes: 32_000_000, allows: { SpotifyCover.allows($0) }),
+            response.status == 200
         else { return nil }
-        return data
+        return response.data
     }
 
     private func execute(_ command: Script, for player: PlaybackSource) throws -> NSAppleEventDescriptor {
@@ -201,20 +201,11 @@ actor Music {
 
 /// Spotify supplies a remote image location. Keep requests, including redirects,
 /// on Spotify's HTTPS image hosts without using the user's browser session.
-final class SpotifyCover: NSObject, URLSessionTaskDelegate {
-    static let session = URLSession(configuration: .ephemeral, delegate: SpotifyCover(), delegateQueue: nil)
-
+enum SpotifyCover {
     static func allows(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
             url.user == nil, url.password == nil, url.port == nil || url.port == 443
         else { return false }
         return host == "i.scdn.co" || host.hasSuffix(".spotifycdn.com")
-    }
-
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-    ) {
-        completionHandler(request.url.map(Self.allows) == true ? request : nil)
     }
 }

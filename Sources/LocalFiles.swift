@@ -15,7 +15,8 @@ struct LocalMetadata {
     }
 
     static func timedLyrics(at url: URL, duration: Double) -> Score? {
-        guard let resource = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+        guard !Task.isCancelled,
+            let resource = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
             resource.isRegularFile == true, let size = resource.fileSize, size < 2_000_000,
             let data = try? Data(contentsOf: url)
         else { return nil }
@@ -35,8 +36,10 @@ struct LocalMetadata {
         return nil
     }
 
-    private static func image(_ data: Data, limit: Int) -> Sleeve? {
-        Artwork.decode(data, maxPixels: limit).map(Sleeve.init)
+    // Keep file I/O off the main actor without detaching it from the
+    // parent task's cancellation when the listener skips to another song.
+    static func importLyrics(at url: URL, duration: Double) async -> Score? {
+        timedLyrics(at: url, duration: duration)
     }
 
     static func read(_ url: URL, duration: Double, limit: Int) async -> LocalMetadata {
@@ -56,14 +59,16 @@ struct LocalMetadata {
             name: title.isEmpty ? url.deletingPathExtension().lastPathComponent : title,
             artist: artist, album: album, duration: duration)
         var cover: Sleeve?
-        if let data = try? await item(.commonKeyArtwork)?.load(.dataValue) {
-            cover = image(data, limit: limit)
+        if !Task.isCancelled, let data = try? await item(.commonKeyArtwork)?.load(.dataValue) {
+            cover = await ArtworkDecoder.shared.sleeve(data, limit: limit)
         }
         if cover == nil {
             for name in ["cover.jpg", "cover.png", "folder.jpg"] {
+                guard !Task.isCancelled else { break }
                 let url = url.deletingLastPathComponent().appendingPathComponent(name)
                 if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 32_000_000,
-                    let data = try? Data(contentsOf: url), let decoded = image(data, limit: limit)
+                    let data = try? Data(contentsOf: url),
+                    let decoded = await ArtworkDecoder.shared.sleeve(data, limit: limit)
                 {
                     cover = decoded
                     break
@@ -71,8 +76,8 @@ struct LocalMetadata {
             }
         }
         var lyrics = sidecar(for: url, duration: duration) ?? Score()
-        if lyrics.cues.isEmpty, let body = try? await asset.load(.lyrics), !body.isEmpty,
-            body.utf8.count <= 2_000_000
+        if !Task.isCancelled, lyrics.cues.isEmpty, let body = try? await asset.load(.lyrics), !body.isEmpty,
+            !Task.isCancelled, body.utf8.count <= 2_000_000
         {
             let timed = Score.lrc(body, duration: duration)
             lyrics = timed.cues.isEmpty ? Score(plain: body) : timed
