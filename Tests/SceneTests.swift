@@ -2,6 +2,7 @@ import Foundation
 
 func runSceneTests() {
     testBubbleMotion()
+    testBubbleOpacity()
     testPaperChorus()
     let score = Score(cues: [
         Cue(start: 0, end: 0.5, text: "Stay", line: "Stay here!", measured: true, row: 0),
@@ -92,6 +93,38 @@ private func testBubbleMotion() {
             expect(
                 continuous && bubbles(t + 0.1)[1].offset > atStart[0].offset,
                 "Message \(Int(t)) scrolls up from its previous position in \(overlay ? "overlay" : "window")")
+        }
+    }
+}
+
+private func testBubbleOpacity() {
+    var frame = Frame()
+    frame.score = Score.lrc("[00:00.00]One\n[00:01.00]Two\n[00:02.00]Three", duration: 4).lineSynced()
+    frame.lyrics = .messages
+    frame.position = 2.6
+    let phrase = Phrase(frame.score, frame.position, style: .messages)!
+    let stage = Stage()
+    for overlay in [false, true] {
+        let area = CGRect(x: 10, y: 0, width: 300, height: 240)
+        let image = bitmap(1280, 960) { c in
+            c.scaleBy(x: 4, y: 4)
+            stage.lyrics(c, frame, area, scale: 1, overlay: overlay)
+        }
+        let pixels = image.dataProvider!.data! as Data
+        let scale: CGFloat = overlay ? 0.58 : 1
+        for bubble in phrase.bubbles(overlay: overlay).dropFirst() {
+            // Sample the body, the join and the tail away from antialiased edges.
+            let edge = bubble.outgoing ? area.maxX - 5 * scale : area.minX + 5 * scale
+            let bottom = (overlay ? 58 * scale : area.midY) + (bubble.offset - 30) * scale
+            func alpha(_ dx: CGFloat, _ dy: CGFloat) -> Int {
+                let x = Int(4 * (edge + (bubble.outgoing ? -dx : dx) * scale))
+                let y = image.height - 1 - Int(4 * (bottom + dy * scale))
+                return Int(pixels[y * image.bytesPerRow + 4 * x + 3])
+            }
+            let body = alpha(23, 8)
+            expect(
+                body > 0 && body < 255 && abs(alpha(10, 9) - body) <= 1 && abs(alpha(5, 5) - body) <= 1,
+                "even opacity across \(bubble.outgoing ? "outgoing" : "incoming") tail in \(overlay ? "overlay" : "window")")
         }
     }
 }

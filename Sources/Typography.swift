@@ -315,15 +315,19 @@ extension Stage {
                 if bubble.outgoing { c.translateBy(x: -bubbleWidth, y: 0) }
                 c.setAlpha(bubble.opacity)
                 c.setFillColor((bubble.outgoing ? rgb(0x0877eb) : rgb(0x39373f)).cgColor)
-                c.addPath(CGPath(roundedRect: box, cornerWidth: 28 * s, cornerHeight: 28 * s, transform: nil))
-                c.fillPath()
+                // Fill both contours once so the join gets the same opacity and
+                // shadow as the body. Mirror both to keep their winding aligned.
                 c.saveGState()
                 c.translateBy(x: bubble.outgoing ? box.maxX : box.minX, y: box.minY)
-                c.scaleBy(x: bubble.outgoing ? s : -s, y: s)
+                if !bubble.outgoing { c.scaleBy(x: -1, y: 1) }
+                let body = CGRect(x: -box.width, y: 0, width: box.width, height: box.height)
+                c.addPath(CGPath(roundedRect: body, cornerWidth: 28 * s, cornerHeight: 28 * s, transform: nil))
+                c.scaleBy(x: s, y: s)
                 c.move(to: CGPoint(x: -19, y: 6))
                 c.addQuadCurve(to: CGPoint(x: 5, y: 0), control: CGPoint(x: -6, y: -1))
                 c.addQuadCurve(to: CGPoint(x: -1, y: 23), control: CGPoint(x: -1, y: 7))
-                c.fillPath()
+                c.closePath()
+                c.fillPath(using: .winding)
                 c.restoreGState()
                 drawMessage(bubble.text, width: targetWidth, in: box.insetBy(dx: 16 * s, dy: 0), scale: s)
                 c.restoreGState()
