@@ -2,6 +2,7 @@ import Cocoa
 
 enum Typography: String, CaseIterable {
     case words = "Words"
+    case drift = "Drift"
     case lines = "Lines"
     case messages = "Messages"
     case karaoke = "Karaoke"
@@ -18,6 +19,14 @@ enum Typography: String, CaseIterable {
     case chimes = "Glass chimes"
     case paper = "Paper Chorus"
     case off = "Off"
+
+    var usesWordMotion: Bool { self == .words || self == .drift }
+    var hasWordLine: Bool {
+        switch self {
+        case .words, .drift, .stamp, .echo, .curl, .departure, .chimes, .vinyl: return true
+        default: return false
+        }
+    }
 }
 
 // Hold the last cue whose start has passed. Measured ends still control
@@ -241,16 +250,21 @@ extension Stage {
         }
         if cue.lineOnly {
             switch f.lyrics {
-            case .words, .karaoke, .focus, .curl:
+            case .words, .drift, .karaoke, .focus, .curl:
                 center(text, 0, 50, .white, bold)
-                if !overlay { center(line.following, -80, 24, dim, "AvenirNext-Medium") }
+                if !overlay && (f.showWordLine || !f.lyrics.hasWordLine) {
+                    center(line.following, -80, 24, dim, "AvenirNext-Medium")
+                }
                 return
             default: break
             }
         }
         switch f.lyrics {
-        case .words, .stamp, .echo:
-            let primary = overlay || cue.lineOnly ? 0.0 : 27.0
+        case .words, .drift:
+            movingWords(c, f, line, area, scale: s, overlay: overlay)
+        case .stamp, .echo:
+            let caption = f.showWordLine && !overlay && !cue.lineOnly
+            let primary = caption ? 27.0 : 0.0
             let stamp = f.lyrics == .stamp
             if f.lyrics == .echo {
                 for j in (1...4).reversed() {
@@ -277,10 +291,10 @@ extension Stage {
                 label(
                     cue.text,
                     CGRect(x: -width / 2, y: -21 * entry * s, width: width, height: 0),
-                    (f.lyrics == .echo ? 114 : 124) * s, .white, heavy, align: .center, scale: true)
+                    114 * s, .white, heavy, align: .center, scale: true)
             }
             c.restoreGState()
-            if !overlay && !cue.lineOnly { center(text, -82, 26, dim, "AvenirNext-Medium") }
+            if caption { center(text, -82, 26, dim, "AvenirNext-Medium") }
         case .lines:
             if rowPhase < 1 {
                 center(
@@ -431,7 +445,7 @@ extension Stage {
                     align: .center)
                 c.restoreGState()
             }
-            if !overlay { center(text, -108, 24, dim) }
+            if f.showWordLine && !overlay { center(text, -108, 24, dim) }
         case .off: break
         }
     }

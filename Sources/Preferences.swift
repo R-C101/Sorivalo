@@ -84,6 +84,8 @@ final class Preferences: ObservableObject {
         }
     }
     @Published var transcript = ""
+    @Published var showWordLine: Bool { didSet { save(showWordLine, "showWordLine") } }
+    @Published var wordMotion: WordMotion { didSet { save(wordMotion.rawValue, "wordMotion") } }
     @Published var lyrics: Typography {
         didSet {
             songStyles.lyrics = nil
@@ -131,7 +133,7 @@ final class Preferences: ObservableObject {
         self.defaults = defaults
         defaults.register(defaults: [
             "sensitivity": Reactivity.defaultSensitivity, "autoHide": true, "brightness": 1.0, "artwork": true,
-            "lightweight": true, "autoVisuals": true,
+            "lightweight": true, "autoVisuals": true, "showWordLine": true,
         ])
         shuffleLyrics = defaults.bool(forKey: "shuffleLyrics")
         shuffleOrb = defaults.bool(forKey: "shuffleOrb")
@@ -146,6 +148,8 @@ final class Preferences: ObservableObject {
         decay = PulseDecay(rawValue: defaults.string(forKey: "pulseDecay") ?? "") ?? .natural
         delay = min(0.8, max(0, defaults.double(forKey: "delay")))
         orb = Orb(rawValue: defaults.string(forKey: "orb") ?? "") ?? .ferro
+        showWordLine = defaults.bool(forKey: "showWordLine")
+        wordMotion = WordMotion(rawValue: defaults.string(forKey: "wordMotion") ?? "") ?? .shuffle
         lyrics = Typography(rawValue: defaults.string(forKey: "lyrics") ?? "") ?? .words
         light = Lighting(rawValue: defaults.string(forKey: "light") ?? "") ?? .coastline
         customColors = CustomColors(defaults.array(forKey: "customColors") as? [Int])

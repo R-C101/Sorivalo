@@ -186,7 +186,8 @@ private struct Studio: View {
                 gallery(
                     Typography.allCases, selection: Binding(get: { p.visibleLyrics }, set: p.chooseLyrics),
                     symbols: [
-                        "textformat.size.larger", "text.alignleft", "bubble.left.and.bubble.right.fill",
+                        "textformat.size.larger", "point.topleft.down.to.point.bottomright.curvepath",
+                        "text.alignleft", "bubble.left.and.bubble.right.fill",
                         "mic.fill",
                         "square.stack.3d.up.fill", "keyboard", "square.3.layers.3d", "sparkles",
                         "text.line.first.and.arrowtriangle.forward", "seal.fill", "rainbow", "scope",
@@ -194,6 +195,15 @@ private struct Studio: View {
                         "eye.slash",
                     ])
 
+                if p.visibleLyrics.hasWordLine {
+                    HStack {
+                        Toggle("Show full line", isOn: $p.showWordLine).toggleStyle(.switch)
+                        Spacer()
+                        if p.visibleLyrics.usesWordMotion {
+                            WordMotionPicker(p: p).fixedSize()
+                        }
+                    }
+                }
             case .border:
                 gallery(
                     Lighting.allCases, selection: Binding(get: { p.visibleLight }, set: { p.light = $0 }),

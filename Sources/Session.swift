@@ -123,6 +123,8 @@ final class ListeningSession {
         state.configurePresentation(
             orb: p.visibleOrb, lyrics: automatic ? .off : p.visibleLyrics,
             artwork: p.artwork, visualizerOnly: p.visualizerOnly || solo)
+        state.showWordLine = p.showWordLine
+        state.wordMotion = p.wordMotion
         state.background = p.source == .local && !localHasCover ? .black : p.background
         if state.light != p.visibleLight { state.coastline = Coastline() }
         state.light = p.visibleLight

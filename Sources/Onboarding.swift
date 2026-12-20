@@ -35,7 +35,8 @@ struct OnboardingView: View {
         HStack(spacing: 0) {
             ScenePreview(
                 stage: stage, lyrics: lyrics, lights: lights, orb: orb, colors: colors,
-                custom: p.customColors.palette, reduced: reduced
+                custom: p.customColors.palette, reduced: reduced,
+                showWordLine: p.showWordLine, wordMotion: p.wordMotion
             )
             .frame(width: 290).clipped()
             VStack(alignment: .leading, spacing: 0) {
@@ -271,6 +272,8 @@ private struct ScenePreview: View {
     let colors: VisualColors
     let custom: Palette
     let reduced: Bool
+    let showWordLine: Bool
+    let wordMotion: WordMotion
     @State private var start = Date()
     @State private var history = PreviewHistory()
 
@@ -322,6 +325,8 @@ private struct ScenePreview: View {
     private func draw(_ c: CGContext, in bounds: CGRect, time: Double) {
         var frame = Frame()
         frame.lyrics = lyrics
+        frame.showWordLine = showWordLine
+        frame.wordMotion = wordMotion
         frame.light = lights
         frame.orb = orb
         frame.reduced = reduced

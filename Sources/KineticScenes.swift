@@ -43,7 +43,7 @@ extension Stage {
         guard pitch > 0 else { return }
         c.saveGState()
         defer { c.restoreGState() }
-        let caption = !overlay && !cue.lineOnly && cue.line != cue.text && rowCount <= 2
+        let caption = f.showWordLine && !overlay && !cue.lineOnly && cue.line != cue.text && rowCount <= 2
         let center = CGPoint(
             x: area.midX,
             y: overlay
@@ -253,7 +253,9 @@ extension Stage {
         let spin = f.reduced ? 0 : -f.position * Double.pi / 7
         c.saveGState()
         c.rotate(by: spin)
-        c.draw(Turntable.inscription(line.current.line), in: disc)
+        if f.showWordLine || line.current.lineOnly {
+            c.draw(Turntable.inscription(line.current.line), in: disc)
+        }
         let pressing = CGRect(x: -46, y: -46, width: 92, height: 92)
         c.setFillColor(sleeve.hot.cgColor)
         c.fillEllipse(in: pressing)

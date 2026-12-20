@@ -1,5 +1,14 @@
 import SwiftUI
 
+struct WordMotionPicker: View {
+    @ObservedObject var p: Preferences
+    var body: some View {
+        Picker("Transition", selection: $p.wordMotion) {
+            ForEach(WordMotion.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+    }
+}
+
 /// Persistent options live here. The player popovers only hold controls that
 /// people commonly change during a song.
 @MainActor
@@ -183,6 +192,16 @@ private struct SettingsView: View {
     }
 
     @ViewBuilder private var lyrics: some View {
+        Section("Word styles") {
+            Toggle("Show full line", isOn: $p.showWordLine)
+            hint(
+                "Shows the phrase alongside individual words. Songs with only line timing still show the main lyric."
+            )
+            WordMotionPicker(p: p)
+            hint(
+                "Choose Words for a fixed position or Drift to move between nearby spots in larger windows. Shuffle varies the transition with each word."
+            )
+        }
         Section("Synchronization") {
             LabeledContent("Current timing", value: p.timing)
             hint(

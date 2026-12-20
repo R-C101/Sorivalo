@@ -213,6 +213,8 @@ final class Canvas: NSView {
         if old?.visualizerOnly != f.visualizerOnly { lyric.isHidden = f.visualizerOnly }
         if f.visualizerOnly { return }
         let modeChanged = old?.lyrics != f.lyrics || old?.estimateWords != f.estimateWords
+            || (f.lyrics.hasWordLine && old?.showWordLine != f.showWordLine)
+            || (f.lyrics.usesWordMotion && old?.wordMotion != f.wordMotion)
         let newMessage = old?.message != f.message
         let cue = f.visualCue
         let oldCue = old?.visualCue
@@ -239,7 +241,7 @@ final class Canvas: NSView {
                 lyric.dissolve(0.19)
             } else if cueChanged {
                 switch f.lyrics {
-                case .words, .echo, .stamp, .curl: lyric.dissolve(0.09)
+                case .echo, .stamp, .curl: lyric.dissolve(0.09)
                 default: break
                 }
             }
@@ -350,7 +352,7 @@ extension Frame {
         case .type: return age < 0.36 || (!cue.lineOnly && age < (cue.end - cue.start) * 0.65)
         case .karaoke: return age < 0.36 || (!cue.lineOnly && remaining > 0)
         case .paper, .lines, .messages, .roll, .focus, .departure: return age < 0.36
-        case .words, .echo:
+        case .words, .drift, .echo:
             return (!cue.lineOnly || lyrics == .echo) && age < 0.30
         case .curl: return !cue.lineOnly && age < 0.30
         case .stamp, .stack: return age < 0.30

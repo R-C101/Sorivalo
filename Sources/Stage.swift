@@ -33,6 +33,8 @@ struct Frame {
     var visualizerOnly = false
     var background: Backdrop = .artwork
     var orb: Orb = .off
+    var showWordLine = true
+    var wordMotion: WordMotion = .shuffle
     var lyrics: Typography = .words
     var light: Lighting = .pulse
     var brightness: Double = 1

@@ -70,6 +70,14 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
                 p.chooseLyrics(style)
             }
         }
+        type.addItem(.separator())
+        item(type, "Show Full Line", checked: { [p] in p.showWordLine }) { [p] in p.showWordLine.toggle() }
+        let transitions = submenu(type, "Word Transition")
+        for motion in WordMotion.allCases {
+            item(transitions, motion.rawValue, checked: { [p] in p.wordMotion == motion }) { [p] in
+                p.wordMotion = motion
+            }
+        }
         let edge = submenu(menu, "Lights")
         for effect in Lighting.allCases {
             item(edge, effect.rawValue, checked: { [p] in p.visibleLight == effect }) { [p] in p.light = effect

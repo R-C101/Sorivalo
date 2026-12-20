@@ -14,6 +14,7 @@ struct Cue: Equatable {
 /// Immutable so timing classification is paid once, never in a frame callback.
 struct Score {
     let cues: [Cue]
+    let wordSteps: [WordStep]
     let quality: String
     let hasEstimates: Bool
     let hasWordTiming: Bool
@@ -22,6 +23,7 @@ struct Score {
 
     init(cues: [Cue] = [], source: String = "", plain: String = "") {
         self.cues = cues
+        wordSteps = WordStep.plan(cues)
         self.source = source
         self.plain = plain
         hasWordTiming = cues.contains(where: \.measured)

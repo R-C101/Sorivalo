@@ -26,7 +26,7 @@ extension Stage {
         let inset = (n - min(n, words.count)) / 2
         let step = min(width / Double(n), 150)
         let glass = min(step * 0.79, 106)
-        let hasCaption = words.count > n || words.contains { $0.count > 8 } || !cue.lineOnly
+        let hasCaption = cue.lineOnly ? words.count > n || words.contains { $0.count > 8 } : f.showWordLine
         let anchor = hasCaption ? 135.0 : 108.0
         let heights = [164.0, 202, 221, 182, 151]
         let offsets = [34.0, 23, 48, 38, 54]
