@@ -8,6 +8,8 @@ A free local music player and companion for Apple Music and Spotify for Intel an
 
 ## First launch
 
+A 1.55-second title plays once at launch, including before first setup. The opening waveform follows the same two envelopes as a short synthesized sound bundled with the app. Click to skip. Settings → General → On launch allows a silent title or no intro. Reduce Motion holds a still frame. Opening songs directly skips the intro.
+
 The welcome screen starts with Ferrofluid, Words and Coastline. Reopening setup keeps your saved choices. Skip either customization step. Choosing Apple Music or Spotify checks Automation access for that player even when nothing is playing. A denial offers a retry or another source. System beats is a separate opt-in for analyzing all Mac audio. Without it the visualizer follows lyric timing. Local playback and Preview need neither permission. Settings → General can reopen setup.
 
 ## Apple Music and Spotify
@@ -48,7 +50,8 @@ Toggle any combination of 3D, lyric and lighting shuffle in Settings → Visuals
 
 - Paper Chorus animates folded paper by word. With line timestamps the entire ribbon unfolds together.
 - Coastline layers attack snapshots over eight seconds of playback. A seek or track change clears the old ridges.
-- Sound Lathe turns a four-second history of sound into glass grooves. Tesla Coil draws a wound tower and branching electrical arcs.
+- Sound Lathe turns a four-second history of sound into glass grooves. Tesla Coil keeps the winding still and sends branching discharges to the window edges. Each strike responds to a separate frequency band.
+- Lava blends a central pool with 20 circulating and escaping drops. Both scenes extend past the artwork slot in the window and in full screen. The desktop overlay stays compact.
 
 - Constellation connects individual word-stars. With line-only data, the whole formation appears together. Seeking reconstructs the same pattern.
 - Glass chimes hangs words on translucent prisms that swing at each word onset. Vinyl etches the phrase around a rotating record. Split flap animates hinged letter tiles.
@@ -75,7 +78,7 @@ Community coverage and timing vary with recording, language, spelling and song v
 
 Local pause keeps the audio graph ready for 1.5 seconds, then releases the analyzer and suspends the engine. Play and pause update the local clock immediately. If the player reports playback at a stationary position during loading, Rimlight holds the lyric and beat clock until the playhead advances. Artwork decoding stays off the serial Music executor.
 
-System beats is opt-in on every launch. [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
+System beats is opt-in on every launch. macOS manages authorization separately. The development build uses ad hoc signing, so a rebuilt binary can prompt again. [Apple explains why code identity matters](https://developer.apple.com/forums/thread/751658). [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
 
 The HAL callback in Audio/Capture.c copies mono Float32 into a bounded single-producer/single-consumer buffer. It allocates nothing, never waits for the renderer and drops incoming visualization samples when full. A separate worker reads every 16 ms, discards stale backlog, measures bass, midrange and treble levels every 10 ms and optionally computes a Hann-windowed 2,048-point FFT for 32 bands. The three bands have independent thresholds and retrigger intervals. A continuous level envelope keeps softer passages moving between attacks. Pulse-only effects avoid the FFT. Frequent queue drops disable analysis. Audio samples stay in memory. If a device still glitches when capture starts, disable the waveform switch. Cue-driven visuals remain available.
 
@@ -102,7 +105,7 @@ open Rimlight.app
 
 Run `./test.sh --sample` from a normal Mac terminal for the local playback integration test. This uses manual rendering to memory with Apple’s installed audio components. It produces no speaker output. Use `./test.sh --local /path/to/song.mp3` for an additional non-silent track over two seconds long.
 
-Use `./test.sh --metal` to render every 3D effect at two audio levels in an offscreen GPU texture.
+Use `./test.sh --metal` to render every 3D effect at two audio levels in an offscreen GPU texture. It also checks full-frame arc reach, motion over time and Reduce Motion. Add `--scene-frames --title-frames` to export short image sequences and the cue in .build.
 
 The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session to compile the Apple Music scripts and, if installed, the Spotify scripts. Run `./test.sh --spotify-live` only with a song open in Spotify. It checks live playback, loads cover art and performs the usual LRCLIB lookup without changing playback or recording audio.
 

@@ -1,8 +1,8 @@
-Rimlight 0.9.1 for Mac
+Rimlight 0.9.2 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
-Open Rimlight.app. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
+Open Rimlight.app. Click the opening title to skip it. Choose Title and sound, Title only or Off under Settings → General → On launch. Opening a song in Finder skips the intro. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
 
 Apple Music and Spotify each need Automation permission to read the song and control playback. If access is denied, enable the selected app under Rimlight in Privacy & Security → Automation, then retry. Live system beats need a separate permission to analyze Mac audio. With that feature off, lighting follows lyric cues. The local player and silent preview need neither permission.
 
@@ -27,7 +27,7 @@ Playback and visuals
 Scenes
 Choose Words to keep the lyric centered. Drift moves each word a short distance in a large window or full screen. Quick words stay closer together. In Lyrics, set Transition to Lift, Drag, Split, Pop or Shuffle. Shuffle varies each word change within the song. Turn off Show full line to hide the supporting phrase. If the song only has line timestamps, enable Estimate missing word times in Settings → Lyrics for individual words.
 
-Paper Chorus unfolds a ribbon as words arrive. Coastline draws eight seconds of sound as receding ridges. Sound Lathe shapes glass from the last four seconds of music. Tesla Coil sends branching arcs from a coiled tower.
+Paper Chorus unfolds a ribbon as words arrive. Coastline draws eight seconds of sound as receding ridges. Sound Lathe shapes glass from the last four seconds of music. Tesla Coil sends branching arcs from a stationary tower to the edges of the window. Lava lets drops stretch away from a pool and drift across the stage.
 
 In Settings → Visuals, choose which styles shuffle when a song changes. Disabled effects stay off. Switching shuffle off restores your original choice.
 
