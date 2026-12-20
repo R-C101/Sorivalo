@@ -1,0 +1,63 @@
+# Building Sorivalo
+
+With Xcode selected, run these commands in Terminal from the project folder.
+
+```sh
+./test.sh
+./build.sh
+open Sorivalo.app
+```
+
+The scripts use Swift, Clang and Apple frameworks. No package installation or API keys are needed. The build creates a universal app for Apple silicon and Intel, verifies the packaged app and produces app and source ZIPs. Run `./make-dmg.sh` after building to create and verify `Sorivalo-macOS.dmg`.
+
+<details>
+<summary>Development builds and integration tests</summary>
+
+Use `./build.sh --stage` to compile into `.build/release` without replacing the working app. Run `./package.sh` to package that staged build. Set `SORIVALO_SIGN_IDENTITY` to a valid Apple Development identity in your keychain for consistent signing across builds. The default is ad hoc signing. These scripts do not notarize the app.
+
+Run the extended tests in a logged-in Mac session.
+
+```sh
+./test.sh --metal --sample --scripts --bookmarks
+```
+
+- `--metal` renders the scenes offscreen and checks animation, Reduce Motion and resource lifetimes across repeated cover changes. Add `--scene-frames --title-frames --guide-frames` to export frames and the startup sound in `.build`.
+- `--sample` checks local playback in memory without speaker output. Use `--local /path/to/song.mp3` for a non-silent track over two seconds long.
+- `--scripts` compiles the Music scripts and, when installed, the Spotify scripts.
+- `--bookmarks` tests read-only access with temporary folders.
+- Separately, `./test.sh --spotify-live` reads the current desktop Spotify track and requests artwork and lyrics over the network. Start a song first.
+
+Run `Sorivalo.app/Contents/MacOS/Sorivalo --render` to regenerate the preview and style gallery.
+
+</details>
+
+<details>
+<summary>Where to find the code</summary>
+
+- [App](Sources/App.swift), [Commands](Sources/Commands.swift) and [Settings](Sources/Settings.swift) manage windows, menus and preferences.
+- [Session](Sources/Session.swift) coordinates playback, artwork and lyric requests. [Music](Sources/Music.swift) talks to the two desktop players through AppleScript. [Library](Sources/Library.swift) and [LocalPlayer](Sources/LocalPlayer.swift) handle folders and playback.
+- [Lyrics](Sources/Lyrics.swift) matches recordings. [Timing](Sources/Timing.swift) tracks the playhead and [LyricsEstimation](Sources/LyricsEstimation.swift) fills missing word times.
+- [Capture](Audio/Capture.c) hands samples to a bounded buffer without waiting for rendering. [Rhythm](Sources/Rhythm.swift) tracks bass, midrange and treble attacks. [Spectrum](Sources/Spectrum.swift) supplies 32 frequency bands when a scene needs them.
+- [Stage](Sources/Stage.swift) lays out the visuals. [Typography](Sources/Typography.swift), [Lighting](Sources/Lighting.swift) and [Orb](Sources/Orb.swift) draw the scenes. The 3D renderer has a [Metal shader](Sources/OrbShader.swift) and a [software fallback](Sources/OrbFallback.swift).
+
+</details>
+
+<details>
+<summary>Performance and memory limits</summary>
+
+The Core Audio callback copies mono samples without allocating memory. A [worker](Sources/Pulse.swift) checks the buffer every 16 ms and drops stale data if it falls behind. Repeated overload stops system capture. The capture tests measure sample transfer only. Check live playback separately with the intended speakers or headphones.
+
+[Downloads](Sources/BoundedDownload.swift) use an ephemeral session. Each Spotify image is capped at 32 MB and each lyric response at just under 8 MB. Covers decode one at a time. Switching views releases the inactive canvas’s frame and cover references.
+
+[Resolution](Sources/Resolution.swift) is independent of frame rate. These are upper limits in pixels. The visualizer uses fewer pixels in a smaller window.
+
+| Setting | Centered 3D side | Animated border span | Cover decode limit |
+| --- | --- | --- | --- |
+| Economy | 576 | 960 | 1536 |
+| Balanced | 960 | 1920 | 2048 |
+| High | 1440 | 2880 | 3072 |
+| Native display | View pixels | Window pixels | 4096 |
+
+</details>
+
+Before public distribution, review [Apple's signing and notarization guidance](https://developer.apple.com/macos/distribution/), provider terms and content rights. The [Spotify Developer Policy](https://developer.spotify.com/policy) restricts combining Spotify Platform content with third-party lyrics and synchronized visuals. How the [Developer Terms](https://developer.spotify.com/terms) apply to the desktop AppleScript interface remains unconfirmed.
