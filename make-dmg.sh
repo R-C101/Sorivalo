@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build
 work="$(mktemp -d "$PWD/.build/dmg.XXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
 folder="$work/Rimlight"
 mkdir -p "$folder"
 ditto --norsrc Rimlight.app "$folder/Rimlight.app"
