@@ -112,6 +112,7 @@ runResolutionTests()
 
 testStyles()
 testPermissions()
+try testLaunchCue()
 testProjectLinks()
 try await testDownloads()
 try testSpotify()
@@ -119,6 +120,7 @@ if CommandLine.arguments.contains("--spotify-live") { try await testSpotifyPlayb
 if CommandLine.arguments.contains("--metal") {
     try testMetal()
     testRenderLifetime()
+    testWelcomeTitle()
 }
 runQueueTests()
 try await testLibrary()

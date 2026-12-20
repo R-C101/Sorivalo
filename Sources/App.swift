@@ -22,6 +22,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var setupWindow: NSWindow?
     private var transcript: NSPanel?
     private var monitor: Any?
+    private weak var titleScreen: LaunchTitle?
     private var pendingFiles = [URL]()
     private var now: Double { CACurrentMediaTime() }
 
@@ -66,7 +67,10 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ])
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown, .leftMouseDown]) {
             [weak self] event in
-            if let self { self.lastMove = self.now }
+            if let self {
+                self.lastMove = self.now
+                if event.type == .keyDown { self.titleScreen?.dismiss() }
+            }
             return event
         }
         let sample = canvas.stage.sleeve
@@ -113,8 +117,21 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.mainMenu = main
             showSetup(firstLaunch: true)
         } else {
+            let launchingFile = !pendingFiles.isEmpty
             startListening()
+            if !launchingFile {
+                if let libraryWindow, libraryWindow.isVisible, let host = libraryWindow.contentView {
+                    showTitle(over: host)
+                } else {
+                    showTitle(over: panel.isVisible ? dock : canvas)
+                }
+            }
         }
+    }
+
+    private func showTitle(over host: NSView) {
+        titleScreen?.dismiss()
+        titleScreen = LaunchTitle.present(over: host, style: defaults.launchStyle, reduced: defaults.reduceMotion)
     }
 
     private func showSetup(firstLaunch: Bool) {
@@ -144,6 +161,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     if source.isExternal { self.defaults.setBlocked(false, for: source) }
                     self.defaults.setupComplete = true
                     self.defaults.source = source
+                    self.titleScreen?.dismiss()
                     self.setupWindow?.orderOut(nil)
                     self.setupWindow = nil
                     if firstLaunch {
@@ -158,10 +176,12 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }))
         hosting.safeAreaRegions = []
-        setup.contentView = hosting
+        let host = LaunchTitle.container(for: hosting, size: OnboardingView.size)
+        setup.contentView = host
         setupWindow = setup
         setup.center()
         setup.makeKeyAndOrderFront(nil)
+        if firstLaunch { showTitle(over: host) }
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -187,6 +207,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        titleScreen?.dismiss()
         if window == nil {
             pendingFiles.append(contentsOf: urls)
         } else if setupWindow != nil && !defaults.setupComplete {
@@ -291,7 +312,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             browser.isReleasedWhenClosed = false
             browser.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             browser.contentMinSize = NSSize(width: 590, height: 360)
-            browser.contentView = NSHostingView(
+            let content = NSHostingView(
                 rootView: LibraryView(
                     library: library, queue: defaults.queue,
                     chooseFolders: { [weak self] in self?.run(.addFolders) },
@@ -300,6 +321,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         self.session.playLibrary(songs, startingAt: index)
                         if !self.panel.isVisible { self.showWindow() }
                     }))
+            browser.contentView = LaunchTitle.container(for: content, size: browser.contentLayoutRect.size)
             browser.center()
             browser.setFrameAutosaveName("RimlightLibrary")
             libraryWindow = browser
@@ -363,6 +385,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
     func applicationWillTerminate(_ notification: Notification) {
+        titleScreen?.dismiss()
         clock?.invalidate()
         if let monitor { NSEvent.removeMonitor(monitor) }
         session.stop()

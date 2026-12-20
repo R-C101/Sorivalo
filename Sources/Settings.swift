@@ -127,6 +127,9 @@ private struct SettingsView: View {
                 "Your library remembers folders on this Mac. Choose a song to start playing it and queue the rest of the list."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Picker("On launch", selection: $p.launchStyle) {
+                ForEach(LaunchStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
             Picker("Open Rimlight in", selection: $p.startup) {
                 ForEach(LaunchView.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }

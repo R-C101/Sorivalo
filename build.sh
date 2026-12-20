@@ -16,6 +16,7 @@ build_slice x86_64
 wait "$apple_pid"
 xcrun lipo -create .build/Rimlight-arm64 .build/Rimlight-x86_64 -output "$app/Contents/MacOS/Rimlight"
 .build/Rimlight-"$(uname -m)" --icon
+cp .build/Launch.wav "$app/Contents/Resources/Launch.wav"
 cp .build/Rimlight.icns "$app/Contents/Resources/Rimlight.icns"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --all-architectures "$app"

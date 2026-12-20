@@ -71,6 +71,9 @@ final class Preferences: ObservableObject {
         lyrics = value
     }
 
+    @Published var launchStyle: LaunchStyle {
+        didSet { defaults.set(launchStyle.rawValue, forKey: "launchStyle") }
+    }
     @Published var startup: LaunchView { didSet { save(startup.rawValue, "startup") } }
     @Published var autoHide: Bool { didSet { save(autoHide, "autoHide") } }
     @Published var hidePaused: Bool { didSet { save(hidePaused, "hidePaused") } }
@@ -146,6 +149,7 @@ final class Preferences: ObservableObject {
         autoVisuals = defaults.bool(forKey: "autoVisuals")
         background = Backdrop(rawValue: defaults.string(forKey: "background") ?? "") ?? .artwork
         visualizerOnly = defaults.bool(forKey: "visualizerOnly")
+        launchStyle = LaunchStyle(rawValue: defaults.string(forKey: "launchStyle") ?? "") ?? .sound
         startup = LaunchView(rawValue: defaults.string(forKey: "startup") ?? "") ?? .window
         autoHide = defaults.bool(forKey: "autoHide")
         hidePaused = defaults.bool(forKey: "hidePaused")

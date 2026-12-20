@@ -2,6 +2,7 @@ import Cocoa
 
 if CommandLine.arguments.contains("--icon") {
     try writeIcon()
+    try LaunchCue.wave().write(to: URL(fileURLWithPath: ".build/Launch.wav"))
     exit(0)
 }
 
