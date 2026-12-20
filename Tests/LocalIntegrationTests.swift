@@ -41,6 +41,35 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     expect(session.frame(at: 0).cue?.text == "And", "seek follows precise local word times")
     session.selectFile(1, play: false)
     expect(prefs.queue.index == 1 && prefs.queue.position == 0, "switching queued songs resets the playhead")
+    let untagged = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp3")
+    try FileManager.default.copyItem(at: file, to: untagged)
+    defer { try? FileManager.default.removeItem(at: untagged) }
+    prefs.shuffleLights = true
+    let previousLight = prefs.visibleLight
+    session.playLibrary([file, untagged], startingAt: 1, autoplay: false)
+    for _ in 0..<100 {
+        if prefs.missingLocalTiming { break }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    let instrumental = session.frame(at: 0)
+    expect(
+        instrumental.message.isEmpty && instrumental.visualizerOnly && instrumental.orb == .ferro
+            && instrumental.lyrics == .off && !prefs.visualizerOnly,
+        "instrumental uses a temporary centered visualizer")
+    expect(previousLight != instrumental.light, "new file shuffles enabled lights")
+    session.seekFile(3)
+    session.reload()
+    expect(session.frame(at: 0).light == instrumental.light, "seeking and lyric reload leave styles unchanged")
+    session.importLyrics(file.deletingPathExtension().appendingPathExtension("lrc"))
+    for _ in 0..<100 {
+        if !prefs.missingLocalTiming { break }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    let restored = session.frame(at: 0)
+    expect(
+        !restored.visualizerOnly && restored.lyrics == .words && restored.orb == .off
+            && !restored.score.cues.isEmpty,
+        "timed import restores the saved listening layout")
     prefs.source = .preview
     try await Task.sleep(for: .milliseconds(120))
     expect(

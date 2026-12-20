@@ -127,11 +127,11 @@ enum Artwork {
     }
 
     static let placeholder = bitmap(512, 512) { c in
-        c.setFillColor(rgb(0x151124).cgColor)
+        c.setFillColor(rgb(0x141417).cgColor)
         c.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
         for i in 0...36 {
             let t = Double(i) / 36
-            c.setStrokeColor(rgb(0xff7969).blended(withFraction: t, of: rgb(0x8770ff))!.cgColor)
+            c.setStrokeColor(rgb(0xf5f5f5).blended(withFraction: t, of: rgb(0x777980))!.cgColor)
             c.setLineWidth(4)
             c.strokeEllipse(in: CGRect(x: 62 + 108 * t, y: 58 + 176 * t, width: 280, height: 220))
         }
@@ -143,7 +143,8 @@ struct Sleeve {
     let backdrop: CGImage
     let album: Palette
     var scheme: VisualColors = .album
-    var colors: Palette { scheme.palette(for: album) }
+    var custom: Palette = .silver
+    var colors: Palette { scheme.palette(for: album, custom: custom) }
     var hot: Color { colors.hot }
     var cool: Color { colors.cool }
     init(_ art: CGImage) {
@@ -152,7 +153,7 @@ struct Sleeve {
             c.interpolationQuality = .high
             c.draw(art, in: CGRect(x: 0, y: 0, width: 48, height: 48))
         }
-        album = Palette.sample(small)
+        album = art === Artwork.placeholder ? .silver : Palette.sample(small)
         backdrop = bitmap(48, 48) { c in
             c.draw(small, in: CGRect(x: 0, y: 0, width: 48, height: 48))
             var src = vImage_Buffer(data: c.data!, height: 48, width: 48, rowBytes: c.bytesPerRow)

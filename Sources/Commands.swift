@@ -66,7 +66,8 @@ final class Commands: NSObject, NSMenuDelegate {
         }
         let edge = submenu(menu, "Lights")
         for effect in Lighting.allCases {
-            item(edge, effect.rawValue, checked: { [p] in p.light == effect }) { [p] in p.light = effect }
+            item(edge, effect.rawValue, checked: { [p] in p.visibleLight == effect }) { [p] in p.light = effect
+            }
         }
         let ball = submenu(menu, "3D")
         for orb in Orb.allCases {
@@ -104,7 +105,7 @@ final class Commands: NSObject, NSMenuDelegate {
         display(view)
         item(view, "Toggle Full Screen", "f") { [weak owner] in owner?.run(.fullscreen) }
         let lyrics = submenu(main, "Lyrics")
-        item(lyrics, "Import LRC or TTML…", "o") { [weak owner] in owner?.run(.importFile) }
+        item(lyrics, "Import Timed Lyrics…", "o") { [weak owner] in owner?.run(.importFile) }
         item(lyrics, "Show Transcript", "t") { [weak owner] in owner?.run(.transcript) }
         item(lyrics, "Reload Current Song", "r") { [session] in session.reload() }
 

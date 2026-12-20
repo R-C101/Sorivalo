@@ -28,8 +28,38 @@ final class Preferences: ObservableObject {
     @Published var background: Backdrop { didSet { save(background.rawValue, "background") } }
     @Published var visualizerOnly: Bool { didSet { save(visualizerOnly, "visualizerOnly") } }
 
-    var visibleOrb: Orb { visualizerOnly && orb == .off ? .ferro : orb }
-    var visibleLyrics: Typography { visualizerOnly ? .off : lyrics }
+    @Published var songStyles = SongStyles()
+    @Published var shuffleLyrics: Bool {
+        didSet {
+            if !shuffleLyrics { songStyles.lyrics = nil }
+            save(shuffleLyrics, "shuffleLyrics")
+        }
+    }
+    @Published var shuffleOrb: Bool {
+        didSet {
+            if !shuffleOrb { songStyles.orb = nil }
+            save(shuffleOrb, "shuffleOrb")
+        }
+    }
+    @Published var shuffleLights: Bool {
+        didSet {
+            if !shuffleLights { songStyles.light = nil }
+            save(shuffleLights, "shuffleLights")
+        }
+    }
+    @Published var autoVisuals: Bool { didSet { save(autoVisuals, "autoVisuals") } }
+    @Published var missingLocalTiming = false
+
+    var automaticStage: Bool { source == .local && missingLocalTiming && autoVisuals }
+    var visibleOrb: Orb {
+        if orb != .off { return songStyles.orb ?? orb }
+        if visualizerOnly || (automaticStage && defaults.string(forKey: "orb") == nil) {
+            return songStyles.orb ?? .ferro
+        }
+        return .off
+    }
+    var visibleLyrics: Typography { visualizerOnly ? .off : (songStyles.lyrics ?? lyrics) }
+    var visibleLight: Lighting { songStyles.light ?? light }
 
     func chooseOrb(_ value: Orb) {
         if value == .off { visualizerOnly = false }
@@ -47,11 +77,27 @@ final class Preferences: ObservableObject {
     @Published var algorithm: WordAlgorithm { didSet { save(algorithm.rawValue, "wordAlgorithm") } }
     @Published var decay: PulseDecay { didSet { save(decay.rawValue, "pulseDecay") } }
     @Published var delay: Double { didSet { save(delay, "delay") } }
-    @Published var orb: Orb { didSet { save(orb.rawValue, "orb") } }
+    @Published var orb: Orb {
+        didSet {
+            songStyles.orb = nil
+            save(orb.rawValue, "orb")
+        }
+    }
     @Published var transcript = ""
-    @Published var lyrics: Typography { didSet { save(lyrics.rawValue, "lyrics") } }
-    @Published var light: Lighting { didSet { save(light.rawValue, "light") } }
+    @Published var lyrics: Typography {
+        didSet {
+            songStyles.lyrics = nil
+            save(lyrics.rawValue, "lyrics")
+        }
+    }
+    @Published var light: Lighting {
+        didSet {
+            songStyles.light = nil
+            save(light.rawValue, "light")
+        }
+    }
     @Published var colors: VisualColors { didSet { save(colors.rawValue, "colors") } }
+    @Published var customColors: CustomColors { didSet { save(customColors.values, "customColors") } }
     @Published var albumPalette = Palette.silver
     @Published var sensitivity: Double { didSet { save(sensitivity, "sensitivity") } }
     @Published var brightness: Double { didSet { save(brightness, "brightness") } }
@@ -74,8 +120,12 @@ final class Preferences: ObservableObject {
         self.defaults = defaults
         defaults.register(defaults: [
             "sensitivity": Reactivity.defaultSensitivity, "autoHide": true, "brightness": 1.0, "artwork": true,
-            "lightweight": true,
+            "lightweight": true, "autoVisuals": true,
         ])
+        shuffleLyrics = defaults.bool(forKey: "shuffleLyrics")
+        shuffleOrb = defaults.bool(forKey: "shuffleOrb")
+        shuffleLights = defaults.bool(forKey: "shuffleLights")
+        autoVisuals = defaults.bool(forKey: "autoVisuals")
         background = Backdrop(rawValue: defaults.string(forKey: "background") ?? "") ?? .artwork
         visualizerOnly = defaults.bool(forKey: "visualizerOnly")
         startup = LaunchView(rawValue: defaults.string(forKey: "startup") ?? "") ?? .window
@@ -87,6 +137,7 @@ final class Preferences: ObservableObject {
         orb = Orb(rawValue: defaults.string(forKey: "orb") ?? "") ?? .off
         lyrics = Typography(rawValue: defaults.string(forKey: "lyrics") ?? "") ?? .words
         light = Lighting(rawValue: defaults.string(forKey: "light") ?? "") ?? .pulse
+        customColors = CustomColors(defaults.array(forKey: "customColors") as? [Int])
         colors = VisualColors(rawValue: defaults.string(forKey: "colors") ?? "") ?? .album
         sensitivity = min(1, max(0, defaults.double(forKey: "sensitivity")))
         brightness = max(0.05, min(1, defaults.double(forKey: "brightness")))

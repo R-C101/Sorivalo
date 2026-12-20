@@ -44,7 +44,7 @@ final class Stage: NSObject {
     private static let preview = Sleeve(Artwork.landscape)
     var sleeve = Stage.preview {
         didSet {
-            guard sleeve.cover !== oldValue.cover || sleeve.scheme != oldValue.scheme else { return }
+            guard sleeve.cover !== oldValue.cover || sleeve.colors.id != oldValue.colors.id else { return }
             rim = nil
         }
     }

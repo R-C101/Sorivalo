@@ -24,6 +24,9 @@ final class ListeningSession {
     private let player = LocalPlayer()
     private var localMetadata: Task<Void, Never>?
     private var localOverride = false
+    private var selectedURL: URL?
+    private var localReady = false
+    private var localHasCover = false
     private var queue: LocalQueue { preferences.queue }
     private var motionReduced = false
     private var quality = ""
@@ -72,6 +75,9 @@ final class ListeningSession {
         if newSource {
             stop()
             current = nil
+            selectedURL = nil
+            p.missingLocalTiming = false
+            p.songStyles = SongStyles()
             source = p.source
             state = Frame()
             p.offset = 0
@@ -97,14 +103,10 @@ final class ListeningSession {
                 loadFileMetadata()
             }
         }
-        state.configurePresentation(
-            orb: p.orb, lyrics: p.lyrics, artwork: p.artwork, visualizerOnly: p.visualizerOnly)
-        state.background = p.background
-        state.light = p.light
+        updatePresentation()
         state.brightness = p.brightness
         state.resolution = p.resolution
         state.lightweight = p.lightweight
-        configureAnalyzer()
         if state.estimateWords != estimate || newSource || algorithm != p.algorithm {
             algorithm = p.algorithm
             state.estimateWords = estimate
@@ -112,9 +114,24 @@ final class ListeningSession {
         }
     }
 
+    private func updatePresentation() {
+        let p = preferences
+        let automatic = p.automaticStage
+        let solo = automatic && p.visibleOrb != .off
+        state.configurePresentation(
+            orb: p.visibleOrb, lyrics: automatic ? .off : p.visibleLyrics,
+            artwork: p.artwork, visualizerOnly: p.visualizerOnly || solo)
+        state.background = p.source == .local && !localHasCover ? .black : p.background
+        state.light = p.visibleLight
+        configureAnalyzer()
+    }
+
     private func display(_ raw: Score) {
         original = raw
         state.score = state.estimateWords ? raw.estimated(using: algorithm) : raw.lineSynced()
+        let missing = preferences.source == .local && current != nil && localReady && raw.cues.isEmpty
+        if missing != preferences.missingLocalTiming { preferences.missingLocalTiming = missing }
+        updatePresentation()
         quality = state.score.quality
         preferences.transcript = raw.plain
         let origin = raw.source.isEmpty ? "" : raw.source + " · "
@@ -190,6 +207,7 @@ final class ListeningSession {
         state.source = snapshot.playing ? "Apple Music" : "Apple Music paused"
         guard changed else { return }
         current = track
+        preferences.songStyles = SongStyles.next(preferences)
         state.track = track
         preferences.offset = 0
         display(Score())
@@ -201,13 +219,15 @@ final class ListeningSession {
     private func fetch(_ track: Track) {
         guard preferences.source == .apple || (preferences.source == .local && onlineLocal) else { return }
         lookup?.cancel()
-        state.message = state.score.cues.isEmpty ? "Looking up lyrics…" : ""
+        state.message = preferences.source == .apple && state.score.cues.isEmpty ? "Looking up lyrics…" : ""
         lookup = Task { [weak self, community] in
             do {
                 let score = try await Lyrics.fetch(track, useAMLL: community)
                 guard let self, !Task.isCancelled, self.current == track else { return }
-                if self.preferences.source == .local && score.cues.isEmpty {
-                    self.showLocalLyrics(self.original)
+                if self.preferences.source == .local {
+                    let keepExisting =
+                        score.cues.isEmpty && (!self.original.plain.isEmpty || score.plain.isEmpty)
+                    self.showLocalLyrics(keepExisting ? self.original : score)
                     return
                 }
                 self.display(score)
@@ -328,7 +348,7 @@ final class ListeningSession {
         tap.setSensitivity(preferences.sensitivity)
         player.setSensitivity(preferences.sensitivity)
         // Only modes that draw individual bands need a Fourier transform.
-        switch preferences.light {
+        switch state.light {
         case .bars, .strips, .wave, .meter, .stars, .glass: tap.spectrumEnabled = true
         default: tap.spectrumEnabled = state.orb != .off || state.lyrics == .chimes
         }
@@ -455,6 +475,8 @@ extension ListeningSession {
         localMetadata?.cancel()
         lookup?.cancel()
         localOverride = false
+        localReady = false
+        localHasCover = false
         queue.select(index)
         let url = queue.urls[index]
         preferences.offset = 0
@@ -463,6 +485,10 @@ extension ListeningSession {
             let duration = try player.load(url)
             let track = Track(
                 name: url.deletingPathExtension().lastPathComponent, artist: "", album: "", duration: duration)
+            if selectedURL != url {
+                preferences.songStyles = SongStyles.next(preferences)
+                selectedURL = url
+            }
             queue.duration = duration
             current = track
             state.track = track
@@ -485,9 +511,7 @@ extension ListeningSession {
 
     private func showLocalLyrics(_ lyrics: Score) {
         display(lyrics)
-        state.message =
-            lyrics.cues.isEmpty
-            ? (lyrics.plain.isEmpty ? "Add timed lyrics with ⌘O" : "Untimed lyrics · Open transcript") : ""
+        state.message = ""
     }
 
     private func loadFileMetadata() {
@@ -502,7 +526,10 @@ extension ListeningSession {
             else { return }
             self.current = metadata.track
             self.state.track = metadata.track
+            self.localReady = true
+            self.localHasCover = metadata.sleeve != nil
             self.onSleeve?(metadata.sleeve)
+            self.updatePresentation()
             guard !self.localOverride else { return }
             self.showLocalLyrics(metadata.lyrics)
             if self.onlineLocal && metadata.lyrics.cues.isEmpty && !metadata.track.artist.isEmpty {

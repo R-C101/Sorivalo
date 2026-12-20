@@ -107,6 +107,7 @@ runReactionTests()
 runPresentationTests()
 runResolutionTests()
 
+testStyles()
 runQueueTests()
 try await testLibrary()
 if CommandLine.arguments.contains("--sample") {

@@ -4,7 +4,7 @@ import SwiftUI
 enum Command {
     case settings, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
-    case library, addFolders, openAudio
+    case visualSettings, library, addFolders, openAudio
     case file(Int)
     case seek(Double)
 }
@@ -22,7 +22,7 @@ struct PalettePicker: View {
     @ObservedObject var p: Preferences
 
     var body: some View {
-        let palette = p.colors.palette(for: p.albumPalette)
+        let palette = p.colors.palette(for: p.albumPalette, custom: p.customColors.palette)
         HStack(spacing: 12) {
             Picker("Visual colors", selection: $p.colors) {
                 ForEach(VisualColors.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -192,7 +192,7 @@ private struct Studio: View {
 
             case .border:
                 gallery(
-                    Lighting.allCases, selection: $p.light,
+                    Lighting.allCases, selection: Binding(get: { p.visibleLight }, set: { p.light = $0 }),
                     symbols: [
                         "waveform.path.ecg", "chart.bar.fill", "equal.rectangle", "water.waves",
                         "circle.dashed",
@@ -206,6 +206,7 @@ private struct Studio: View {
                 }
                 BackgroundPicker(selection: $p.background)
                 PalettePicker(p: p)
+                if p.colors == .custom { Button("Edit colors in Visuals…") { action(.visualSettings) } }
                 SensitivityControl(value: $p.sensitivity)
                 Text(
                     p.source == .local
@@ -221,6 +222,7 @@ private struct Studio: View {
                     symbols: ["circle.slash", "aqi.medium", "globe", "bolt.fill", "drop.fill", "infinity"])
                 BackgroundPicker(selection: $p.background)
                 PalettePicker(p: p)
+                if p.colors == .custom { Button("Edit colors in Visuals…") { action(.visualSettings) } }
                 SensitivityControl(value: $p.sensitivity)
                 Divider()
                 HStack {
@@ -251,7 +253,7 @@ private struct Studio: View {
                 Divider()
                 Button("Open Settings…") { action(.settings) }
                 HStack {
-                    Button("Import LRC or TTML…") { action(.importFile) }
+                    Button("Import timed lyrics…") { action(.importFile) }
                     Button("Reload lyrics") { action(.reload) }
                     if !p.transcript.isEmpty { Button("Transcript") { action(.transcript) } }
                 }.disabled(p.source == .preview)

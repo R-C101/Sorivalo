@@ -7,9 +7,12 @@ enum VisualColors: String, CaseIterable {
     case ocean = "Ocean"
     case silver = "Silver"
 
-    func palette(for album: Palette) -> Palette {
+    case custom = "Custom"
+
+    func palette(for album: Palette, custom: Palette) -> Palette {
         switch self {
         case .album: return album
+        case .custom: return custom
         case .neon: return .neon
         case .sunset: return .sunset
         case .ocean: return .ocean
@@ -26,6 +29,7 @@ struct Palette {
     static let ocean = Palette(rgb(0x4fffd6), rgb(0x37c9ff), rgb(0x697bff))
     static let silver = Palette(rgb(0xffffff), rgb(0xd9dce2), rgb(0x90959e))
 
+    let id = UUID()
     let hot: Color, middle: Color, cool: Color
     private let ramp: [Color]
 
@@ -84,4 +88,35 @@ struct Palette {
         let middle = chosen.count > 2 ? bins[chosen[2]].color : a.blended(withFraction: 0.5, of: b) ?? a
         return Palette(a, middle, b)
     }
+}
+
+/// Store three 24-bit sRGB values. Clamping also handles wide-gamut selections
+/// outside sRGB when they arrive from the macOS color panel.
+struct CustomColors {
+    static let initial = [0xff9856, 0xf065af, 0x9173ff]
+    let values: [Int]
+    let palette: Palette
+
+    init(_ saved: [Int]? = nil) {
+        let v =
+            saved.flatMap { values in
+                values.count == 3 && values.allSatisfy { (0...0xffffff).contains($0) } ? values : nil
+            } ?? Self.initial
+        values = v
+        palette = Palette(rgb(v[0]), rgb(v[1]), rgb(v[2]))
+    }
+
+    static func value(_ color: NSColor) -> Int? {
+        guard let c = color.usingColorSpace(.sRGB) else { return nil }
+        func channel(_ x: CGFloat) -> Int { Int((255 * min(1, max(0, x))).rounded()) }
+        return channel(c.redComponent) << 16 | channel(c.greenComponent) << 8 | channel(c.blueComponent)
+    }
+
+    static func parse(_ input: String) -> Int? {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.first == "#" { text.removeFirst() }
+        guard text.utf8.count == 6, text.allSatisfy(\.isHexDigit) else { return nil }
+        return Int(text, radix: 16)
+    }
+    static func hex(_ value: Int) -> String { String(format: "#%06X", value) }
 }

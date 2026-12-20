@@ -6,16 +6,20 @@ import SwiftUI
 final class SettingsWindow {
     private var window: NSWindow?
 
-    func show(_ preferences: Preferences, action: @escaping (Command) -> Void) {
+    private let selection = SettingsSelection()
+
+    func show(_ preferences: Preferences, visuals: Bool = false, action: @escaping (Command) -> Void) {
+        if visuals { selection.tab = .visuals }
         if window == nil {
             let settings = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 590, height: 482),
+                contentRect: NSRect(x: 0, y: 0, width: 590, height: 558),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             settings.isReleasedWhenClosed = false
             settings.title = "Rimlight Settings"
             settings.level = .floating
             settings.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            settings.contentView = NSHostingView(rootView: SettingsView(p: preferences, action: action))
+            settings.contentView = NSHostingView(
+                rootView: SettingsView(p: preferences, action: action, selection: selection))
             settings.center()
             settings.setFrameAutosaveName("RimlightSettings")
             window = settings
@@ -23,6 +27,10 @@ final class SettingsWindow {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
+}
+
+private final class SettingsSelection: ObservableObject {
+    @Published var tab = SettingsView.Tab.general
 }
 
 private struct SettingsView: View {
@@ -44,14 +52,15 @@ private struct SettingsView: View {
             }
         }
     }
-    @State private var tab: Tab = .general
+    @ObservedObject var selection: SettingsSelection
+    private var tab: Tab { selection.tab }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 7) {
                 ForEach(Tab.allCases, id: \.self) { page in
                     Button {
-                        tab = page
+                        selection.tab = page
                     } label: {
                         VStack(spacing: 5) {
                             Image(systemName: page.symbol).font(.system(size: 20, weight: .medium)).frame(
@@ -81,7 +90,7 @@ private struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(.switch)
             .controlSize(.small)
-        }.frame(width: 590, height: 482)
+        }.frame(width: 590, height: 558)
     }
 
     @ViewBuilder private var general: some View {
@@ -105,6 +114,9 @@ private struct SettingsView: View {
         }
         Section("Listening view") {
             Toggle("Hide the overlay when playback pauses", isOn: $p.hidePaused)
+            hint(
+                "The desktop overlay puts lights and lyrics over your other apps. Clicks pass through to the app underneath."
+            )
         }
         Section {
             Text(
@@ -118,8 +130,19 @@ private struct SettingsView: View {
         Section("Listening window and full screen") {
             BackgroundPicker(selection: $p.background)
             PalettePicker(p: p)
-            Text("Album cover follows each song. The desktop overlay always stays transparent.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if p.colors == .custom { ColorEditor(p: p) }
+            Text(
+                "Album cover matches lights to each song. Local music without a cover uses silver on black. Choose a preset or Custom to keep your colors across songs."
+            )
+            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        Section("Shuffle styles on song change") {
+            Toggle("3D visuals", isOn: $p.shuffleOrb)
+            Toggle("Lyric animations", isOn: $p.shuffleLyrics)
+            Toggle("Edge lights", isOn: $p.shuffleLights)
+            hint(
+                "Each new song gets a different style for the effects you select. Effects set to Off stay off. Turn off shuffle to return to your own choices."
+            )
         }
         Section("Layout") {
             Toggle("Visualizer only", isOn: $p.visualizerOnly)
@@ -131,36 +154,57 @@ private struct SettingsView: View {
         }
     }
 
+    private func hint(_ explanation: String) -> some View {
+        Text(explanation).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
     private var algorithmInfo: String {
         if !p.estimate { return "Keep the whole line visible if individual word times are missing." }
         switch p.algorithm {
         case .adaptive:
             return "Uses syllables, punctuation and the pace of this song. Long notes can still drift."
-        case .even: return "Gives every word the same amount of time within the estimated vocal span."
-        case .length: return "Gives longer words more time within the estimated vocal span."
+        case .even: return "Gives every word the same amount of time in each line."
+        case .length: return "Gives longer words more time in each line."
         }
     }
 
     @ViewBuilder private var lyrics: some View {
         Section("Synchronization") {
             LabeledContent("Current timing", value: p.timing)
+            hint(
+                "Some songs mark each word, others only mark the start of each line. Estimates fill in the gaps but can miss long notes. Recorded word times always take priority."
+            )
             Toggle("Estimate missing word times", isOn: $p.estimate)
             Picker("Estimation method", selection: $p.algorithm) {
                 ForEach(WordAlgorithm.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.disabled(!p.estimate)
             Text(algorithmInfo).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        Section("Lyric sources") {
-            Toggle("Look up missing lyrics for local files online", isOn: $p.onlineLocal)
-            Toggle("Check AMLL for extra word timing", isOn: $p.community)
-            Text(
-                "LRCLIB receives song title, artist, album and duration. Enabling AMLL also sends the title and primary artist to api.amll.dev."
+        Section("Local music") {
+            Toggle("Show the visualizer when timing is missing", isOn: $p.autoVisuals)
+            hint(
+                "Songs without timed lyrics use a centered 3D effect and lights. If you switched 3D off, it stays off. Plain lyrics are still available in the transcript."
             )
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            hint(
+                "Rimlight checks the song and matching files next to it. For Song.wav, use Song.lrc or Song.ttml. Import to use a different file for this play."
+            )
             HStack {
-                Button("Import LRC or TTML…") { action(.importFile) }
+                Button("Import timed lyrics…") { action(.importFile) }
                 Button("Reload lyrics") { action(.reload) }
             }.disabled(p.source == .preview)
+            hint(
+                "LRC is a text file that marks when each line starts. Some also mark words. TTML can include start and end times for each word so the highlight follows held notes."
+            )
+        }
+        Section("Online lyrics") {
+            Toggle("Search online for missing local lyrics", isOn: $p.onlineLocal)
+            hint(
+                "LRCLIB is a lyrics library. Apple Music uses it automatically. Local songs only send title, artist, album and duration when this is on and the artist is known."
+            )
+            Toggle("Try a second source for word timing", isOn: $p.community)
+            hint(
+                "AMLL is a community collection of timed lyrics. Online searches also send the title and main artist to api.amll.dev. Audio and folder paths stay on your Mac."
+            )
         }
     }
 
@@ -182,7 +226,7 @@ private struct SettingsView: View {
             SensitivityControl(value: $p.sensitivity)
             Text("Higher sensitivity brings out softer drums and hi-hats across lights and 3D visuals.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Picker("Pulse decay", selection: $p.decay) {
+            Picker("How quickly lights fade", selection: $p.decay) {
                 ForEach(PulseDecay.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
         }
@@ -206,12 +250,14 @@ private struct SettingsView: View {
                 Text("Lightweight · 30 fps").tag(true)
                 Text("Smooth · 60 fps").tag(false)
             }
+            hint("30 frames per second saves power. 60 makes movement smoother on fast songs.")
             Picker("Render resolution", selection: $p.resolution) {
                 ForEach(RenderResolution.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             Text(p.resolution.details).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Reduce motion", isOn: $p.reduceMotion)
-            Text("The macOS Reduce Motion setting is always respected.").foregroundStyle(.secondary)
+            Text("Keeps the lights steady and reduces animation. Rimlight also follows Reduce Motion in macOS.")
+                .foregroundStyle(.secondary)
         }
         Section("Playback stability") {
             Text(

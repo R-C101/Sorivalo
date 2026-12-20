@@ -79,6 +79,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return }
             var art = sleeve ?? (self.defaults.source == .preview ? sample : fallback)
             art.scheme = self.defaults.colors
+            art.custom = self.defaults.customColors.palette
             self.defaults.albumPalette = art.album
             self.canvas.stage.sleeve = art
             self.dock.stage.sleeve = art
@@ -94,9 +95,12 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         defaults.changed = { [weak self] in
             guard let self else { return }
             self.lastMove = self.now
-            if self.defaults.colors != self.canvas.stage.sleeve.scheme {
-                self.canvas.stage.sleeve.scheme = self.defaults.colors
-                self.dock.stage.sleeve.scheme = self.defaults.colors
+            var art = self.canvas.stage.sleeve
+            if self.defaults.colors != art.scheme || art.custom.id != self.defaults.customColors.palette.id {
+                art.scheme = self.defaults.colors
+                art.custom = self.defaults.customColors.palette
+                self.canvas.stage.sleeve = art
+                self.dock.stage.sleeve = art
             }
             self.session.apply()
             self.refreshRate()
@@ -127,6 +131,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func motionChanged() { session.updateMotion() }
     func run(_ command: Command) {
         switch command {
+        case .visualSettings: settings.show(defaults, visuals: true) { [weak self] in self?.run($0) }
         case .settings: settings.show(defaults) { [weak self] in self?.run($0) }
         case .fullVisualizer:
             if panel.isVisible { showWindow() }
@@ -171,6 +176,9 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .importFile:
             if panel.isVisible { showWindow() }
             let dialog = NSOpenPanel()
+            dialog.title = "Import timed lyrics"
+            dialog.message =
+                "Choose an LRC or TTML file with timestamps for the current song. Your audio file stays unchanged."
             dialog.allowedContentTypes = ["lrc", "ttml"].compactMap { UTType(filenameExtension: $0) }
             dialog.allowsMultipleSelection = false
             dialog.beginSheetModal(for: NSApp.keyWindow ?? window) { [weak self] result in

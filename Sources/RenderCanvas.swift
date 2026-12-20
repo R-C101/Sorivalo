@@ -84,7 +84,7 @@ final class Canvas: NSView {
     private let header = PaintLayer()
     private var previousLayout: StageLayout?
     private var previousFrame: Frame?
-    private var lastScheme: VisualColors?
+    private var lastPalette: UUID?
     private var lastCover: CGImage?
     private var lastScale: CGFloat = 0
     private let halos = EdgeHalos()
@@ -145,7 +145,7 @@ final class Canvas: NSView {
         let old = previousFrame
         let resize = previousLayout != layout || lastScale != scale || old?.resolution != f.resolution
         let coverChanged = lastCover !== stage.sleeve.cover
-        let artChanged = coverChanged || lastScheme != stage.sleeve.scheme
+        let artChanged = coverChanged || lastPalette != stage.sleeve.colors.id
         let trackChanged = old?.track != f.track
         let animate = !f.reduced && old != nil && !inLiveResize
         let stage = self.stage
@@ -155,7 +155,7 @@ final class Canvas: NSView {
             previousFrame = f
             lastScale = scale
             lastCover = stage.sleeve.cover
-            lastScheme = stage.sleeve.scheme
+            lastPalette = stage.sleeve.colors.id
         }
 
         CATransaction.begin()
