@@ -1,4 +1,4 @@
-Sorivalo 0.9.5 for Mac
+Sorivalo 0.9.6 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
@@ -17,7 +17,7 @@ Sorivalo reads embedded artwork, or cover.jpg, cover.png or folder.jpg in the sa
 
 Playback and visuals
 
-Press Command-5 during any song for a 24-second tour of six styles. Press it again to stop. Your original choices return automatically. Effects set to Off stay off.
+After setup, the player guide highlights each control. Click a highlighted button to explore it, or choose Next. Close the menu to continue. You can skip the guide at any point and reopen it from View → Show Player Guide.
 
 If the player closes or a song has no timed lyrics, the scene takes center stage. Check Timing for a short explanation. Timed lyrics return automatically when available. To keep album details visible instead, turn off Show the visualizer when timing is missing in Settings → Lyrics.
 

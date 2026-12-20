@@ -10,6 +10,7 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let dock = Canvas()
     private var icon: NSStatusItem!
     private var footer: NSHostingView<ControlBar>!
+    private var playerGuide: NSHostingView<PlayerGuide>?
     private var clock: CADisplayLink?
     private var lastMove = 0.0
     private var pendingOverlay = false
@@ -134,7 +135,8 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showTitle(over host: NSView) {
         titleScreen?.dismiss()
-        titleScreen = LaunchTitle.present(over: host, style: defaults.launchStyle, reduced: defaults.reduceMotion)
+        titleScreen = LaunchTitle.present(
+            over: host, style: defaults.launchStyle, reduced: defaults.reduceMotion)
     }
 
     private func showSetup(firstLaunch: Bool) {
@@ -171,7 +173,7 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self.setupWindow?.orderOut(nil)
                     self.setupWindow = nil
                     if firstLaunch {
-                        self.startListening()
+                        self.startListening(showGuide: true)
                     } else {
                         self.defaults.changed?()
                         if resumePolling { self.session.reload() }
@@ -191,7 +193,7 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func startListening() {
+    private func startListening(showGuide: Bool = false) {
         commands.install(icon)
         if !pendingFiles.isEmpty {
             // Establish the local source before starting playback, even when
@@ -201,7 +203,11 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pendingFiles.removeAll()
         }
         session.apply()
-        if defaults.source == .local && defaults.queue.current == nil {
+        let needsLibrary = defaults.source == .local && defaults.queue.current == nil
+        if showGuide {
+            showPlayerGuide()
+            if needsLibrary { showLibrary() }
+        } else if needsLibrary {
             showWindow()
             showLibrary()
         } else if defaults.startup == .overlay {
@@ -210,6 +216,30 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showWindow()
             if defaults.startup == .fullScreen { window.toggleFullScreen(nil) }
         }
+    }
+
+    private func showPlayerGuide() {
+        settings.hide()
+        showWindow()
+        guard playerGuide == nil else { return }
+        let guide = NSHostingView(
+            rootView: PlayerGuide(p: defaults) { [weak self] command in
+                self?.run(command)
+            })
+        guide.sizingOptions = []
+        guide.frame = canvas.bounds
+        guide.autoresizingMask = [.width, .height]
+        footer.isHidden = true
+        canvas.addSubview(guide, positioned: .above, relativeTo: footer)
+        playerGuide = guide
+    }
+
+    private func dismissPlayerGuide() {
+        guard let playerGuide else { return }
+        playerGuide.removeFromSuperview()
+        self.playerGuide = nil
+        footer.isHidden = false
+        lastMove = now
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -229,7 +259,11 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func motionChanged() { session.updateMotion() }
     func run(_ command: Command) {
         switch command {
-        case .setup: showSetup(firstLaunch: false)
+        case .guide: showPlayerGuide()
+        case .finishGuide: dismissPlayerGuide()
+        case .setup:
+            dismissPlayerGuide()
+            showSetup(firstLaunch: false)
         case .retryAudio: session.setSystemBeats(true, retry: true)
         case .retryMusic:
             let source = defaults.source
@@ -253,12 +287,17 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case .support: settings.show(defaults, tab: .support) { [weak self] in self?.run($0) }
         case .visualSettings: settings.show(defaults, tab: .visuals) { [weak self] in self?.run($0) }
-        case .settings: settings.show(defaults) { [weak self] in self?.run($0) }
+        case .settings:
+            dismissPlayerGuide()
+            settings.show(defaults) { [weak self] in self?.run($0) }
         case .fullVisualizer:
+            dismissPlayerGuide()
             if panel.isVisible { showWindow() }
             defaults.visualizerOnly = true
             if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
-        case .fullscreen: window.toggleFullScreen(nil)
+        case .fullscreen:
+            dismissPlayerGuide()
+            window.toggleFullScreen(nil)
         case .overlay: showOverlay()
         case .library: showLibrary()
         case .addFolders:
@@ -362,6 +401,7 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showOverlay() {
+        dismissPlayerGuide()
         if window.styleMask.contains(.fullScreen) {
             pendingOverlay = true
             window.toggleFullScreen(nil)
@@ -427,7 +467,8 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = overlay ? dock : canvas
         let f = session.frame(at: now)
         let hide =
-            defaults.autoHide && !session.touring && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
+            defaults.autoHide && playerGuide == nil
+            && (window.styleMask.contains(.fullScreen) || f.visualizerOnly)
             && now - lastMove > 3
             && (NSApp.keyWindow === window || !NSApp.isActive)
             && (f.visualizerOnly || !footer.frame.contains(window.mouseLocationOutsideOfEventStream))

@@ -34,8 +34,6 @@ final class ListeningSession {
     private var quality = ""
     private var algorithm = WordAlgorithm.adaptive
     private var failures = 0
-    private var tourStart: Double?
-    private var tour: StyleTour?
     private var now: Double { CACurrentMediaTime() }
     var onSleeve: ((Sleeve?) -> Void)?
     var onError: ((String, String) -> Void)?
@@ -64,26 +62,7 @@ final class ListeningSession {
     }
 
     func updateMotion() { motionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    var touring: Bool { tourStart != nil }
-
-    func toggleTour(at time: Double = CACurrentMediaTime()) {
-        if touring {
-            endTour()
-        } else {
-            tourStart = time
-            tour = StyleTour.sequence.first
-        }
-        updatePresentation()
-    }
-
-    private func endTour() {
-        tourStart = nil
-        tour = nil
-        if preferences.tourCaption != nil { preferences.tourCaption = nil }
-    }
-
     func stop() {
-        endTour()
         transportRevision &+= 1
         sourceRevision &+= 1
         transportTask?.cancel()
@@ -97,8 +76,6 @@ final class ListeningSession {
     }
 
     func apply() {
-        // A manual style or source change always takes over immediately.
-        if touring { endTour() }
         let p = preferences
         let estimate = p.estimate || p.source == .preview
         let newProvider = p.community != community
@@ -157,27 +134,15 @@ final class ListeningSession {
         // Resolve from the entire score, never from the instantaneous cue.
         // Instrumental breaks in a timed song must keep the last word.
         let automatic = p.autoVisuals && p.source != .preview && state.score.cues.isEmpty
-        let orb = p.visibleOrb == .off ? .off : (tour?.orb ?? p.visibleOrb)
-        let lights = p.visibleLight == .off ? .off : (tour?.light ?? p.visibleLight)
-        let tourLyrics = orb == .off && tour?.lyrics == .off ? nil : tour?.lyrics
-        let lyrics = p.visibleLyrics == .off ? .off : (tourLyrics ?? p.visibleLyrics)
-        let solo = orb != .off && (automatic || tour?.lyrics == .off)
+        let solo = automatic && p.visibleOrb != .off
         state.configurePresentation(
-            orb: orb, lyrics: automatic ? .off : lyrics,
+            orb: p.visibleOrb, lyrics: automatic ? .off : p.visibleLyrics,
             artwork: p.artwork, visualizerOnly: p.visualizerOnly || solo)
         state.showWordLine = p.showWordLine
         state.wordMotion = p.wordMotion
         state.background = p.source == .local && !localHasCover ? .black : p.background
-        if state.light != lights { state.coastline = Coastline() }
-        state.light = lights
-        if touring {
-            let caption = [
-                state.orb == .off ? nil : state.orb.rawValue,
-                state.lyrics == .off ? nil : state.lyrics.rawValue,
-                state.light == .off ? nil : state.light.rawValue,
-            ].compactMap { $0 }.joined(separator: "  ·  ")
-            p.tourCaption = caption.isEmpty ? "Style tour" : caption
-        }
+        if state.light != p.visibleLight { state.coastline = Coastline() }
+        state.light = p.visibleLight
         configureAnalyzer()
     }
 
@@ -491,13 +456,6 @@ final class ListeningSession {
     }
 
     func frame(at t: Double) -> Frame {
-        if let tourStart {
-            let next = StyleTour.step(at: t - tourStart)
-            if next != tour {
-                if let next { tour = next } else { endTour() }
-                updatePresentation()
-            }
-        }
         let p = preferences
         let local = p.source == .local
         if local {

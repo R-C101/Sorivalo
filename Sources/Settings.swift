@@ -146,7 +146,10 @@ private struct SettingsView: View {
                 "Change lyric, light and 3D styles directly in the player. In desktop mode use the waveform menu to return to the listening window."
             )
             .foregroundStyle(.secondary)
-            Button("Run welcome setup again…") { action(.setup) }
+            HStack {
+                Button("Show player guide") { action(.guide) }
+                Button("Run welcome setup again…") { action(.setup) }
+            }
         }
     }
 

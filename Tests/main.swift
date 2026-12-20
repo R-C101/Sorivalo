@@ -111,7 +111,6 @@ runPresentationTests()
 runResolutionTests()
 
 testStyles()
-testStyleTour()
 testPermissions()
 testRememberedBeats()
 try testLaunchCue()
@@ -124,6 +123,7 @@ if CommandLine.arguments.contains("--metal") {
     try testMetal()
     testRenderLifetime()
     testWelcomeTitle()
+    try testPlayerGuide()
 }
 runQueueTests()
 try await testLibrary()

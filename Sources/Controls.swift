@@ -4,7 +4,7 @@ import SwiftUI
 enum Command {
     case settings, support, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
-    case setup, retryAudio, retryMusic
+    case setup, guide, finishGuide, retryAudio, retryMusic
     case visualSettings, library, addFolders, openAudio
     case file(Int)
     case seek(Double)
@@ -61,6 +61,8 @@ struct SensitivityControl: View {
 
 struct ControlBar: View {
     @ObservedObject var p: Preferences
+    var guide: GuideStep? = nil
+    var onPanelChange: ((Bool) -> Void)? = nil
     let action: (Command) -> Void
     @State private var opened: Page?
     enum Page: String, Identifiable, CaseIterable {
@@ -73,48 +75,45 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            if let caption = p.tourCaption {
-                Text(caption)
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(.black.opacity(0.66), in: Capsule())
-                    .help("Press ⌘5 to end the tour.")
-            } else if let notice = p.notice, notice.showsBriefly, !p.visualizerOnly,
+            if guide == nil, let notice = p.notice, notice.showsBriefly, !p.visualizerOnly,
                 p.visibleLyrics != .off || p.transportBlocked || !p.playing
             {
                 PlaybackHint(notice: notice, reduced: p.reduceMotion)
                     .id(notice)
             }
-            if p.source == .local { FileScrubber(queue: p.queue, action: action) }
+            if p.source == .local { FileScrubber(queue: p.queue, action: action).disabled(guide != nil) }
             HStack(spacing: 16) {
-                Menu {
-                    ForEach(PlaybackSource.allCases.filter(\.isExternal), id: \.self) { source in
-                        Button(source.rawValue) { p.source = source }
+                HStack(spacing: 16) {
+                    Menu {
+                        ForEach(PlaybackSource.allCases.filter(\.isExternal), id: \.self) { source in
+                            Button(source.rawValue) { p.source = source }
+                        }
+                        Button("Music library…") { action(.library) }
+                        Button("Add music folder…") { action(.addFolders) }
+                        Button("Open audio files…") { action(.openAudio) }
+                        if p.source != .local && p.queue.current != nil {
+                            Button("Return to local queue") { p.source = .local }
+                        }
+                        Button("Silent preview") { p.source = .preview }
+                    } label: {
+                        Label(p.source.rawValue, systemImage: p.source.symbol)
+                            .font(.system(size: 13, weight: .semibold))
                     }
-                    Button("Music library…") { action(.library) }
-                    Button("Add music folder…") { action(.addFolders) }
-                    Button("Open audio files…") { action(.openAudio) }
-                    if p.source != .local && p.queue.current != nil {
-                        Button("Return to local queue") { p.source = .local }
-                    }
-                    Button("Silent preview") { p.source = .preview }
-                } label: {
-                    Label(p.source.rawValue, systemImage: p.source.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                }
-                .menuStyle(.borderlessButton).fixedSize()
-                Divider().frame(height: 19)
-                HStack(spacing: 13) {
-                    icon(
-                        "backward.fill", p.source != .preview ? "Previous track" : "Back 3 seconds",
-                        .transport(-1))
-                    icon(
-                        p.playing ? "pause.fill" : "play.fill", p.playing ? "Pause" : "Play", .transport(0),
-                        size: 19)
-                    icon(
-                        "forward.fill", p.source != .preview ? "Next track" : "Forward 3 seconds", .transport(1)
-                    )
-                }.disabled(p.transportBlocked)
+                    .menuStyle(.borderlessButton).fixedSize()
+                    Divider().frame(height: 19)
+                    HStack(spacing: 13) {
+                        icon(
+                            "backward.fill", p.source != .preview ? "Previous track" : "Back 3 seconds",
+                            .transport(-1))
+                        icon(
+                            p.playing ? "pause.fill" : "play.fill", p.playing ? "Pause" : "Play", .transport(0),
+                            size: 19)
+                        icon(
+                            "forward.fill", p.source != .preview ? "Next track" : "Forward 3 seconds",
+                            .transport(1)
+                        )
+                    }.disabled(p.transportBlocked)
+                }.guideTarget(.source, current: guide)
                 Divider().frame(height: 19)
                 HStack(spacing: 4) {
                     option(.type, "textformat")
@@ -123,29 +122,34 @@ struct ControlBar: View {
                     option(.sync, "timer")
                 }
                 if !p.transcript.isEmpty {
-                    icon("text.alignleft", "Read transcript", .transcript)
+                    icon("text.alignleft", "Read transcript", .transcript).disabled(guide != nil)
                 }
                 Divider().frame(height: 19)
-                if p.source == .local {
-                    icon("music.note.house", "Music library", .library)
-                    QueueMenu(queue: p.queue, action: action)
-                } else {
-                    Button {
-                        action(.audio)
-                    } label: {
-                        Image(systemName: "waveform").font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(p.audio ? SwiftUI.Color.green : SwiftUI.Color.primary)
-                            .frame(width: 24, height: 30)
+                HStack(spacing: 16) {
+                    if p.source == .local {
+                        icon("music.note.house", "Music library", .library)
+                        QueueMenu(queue: p.queue, action: action)
+                    } else {
+                        Button {
+                            action(.audio)
+                        } label: {
+                            Image(systemName: "waveform").font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(p.audio ? SwiftUI.Color.green : SwiftUI.Color.primary)
+                                .frame(width: 24, height: 30)
+                        }
+                        .disabled(!p.canStartBeats && !p.audio).help(
+                            p.audioBlocked || p.transportBlocked
+                                ? "Check permissions in Settings → Audio"
+                                : "Analyze system audio for beat lighting"
+                        )
+                        .accessibilityLabel(p.audio ? "Disable system beats" : "Enable system beats")
                     }
-                    .disabled(!p.canStartBeats && !p.audio).help(
-                        p.audioBlocked || p.transportBlocked
-                            ? "Check permissions in Settings → Audio" : "Analyze system audio for beat lighting"
-                    )
-                    .accessibilityLabel(p.audio ? "Disable system beats" : "Enable system beats")
-                }
-                icon("gearshape", "Settings…", .settings)
-                icon("macwindow.on.rectangle", "Desktop overlay", .overlay)
-                icon("arrow.up.left.and.arrow.down.right", "Full screen", .fullscreen)
+                }.guideTarget(.input, current: guide)
+                HStack(spacing: 16) {
+                    icon("gearshape", "Settings…", .settings)
+                    icon("macwindow.on.rectangle", "Desktop overlay", .overlay)
+                    icon("arrow.up.left.and.arrow.down.right", "Full screen", .fullscreen)
+                }.guideTarget(.views, current: guide)
             }
             .buttonStyle(.plain)
             .foregroundStyle(.white)
@@ -154,6 +158,7 @@ struct ControlBar: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .onChange(of: opened) { _, page in onPanelChange?(page != nil) }
         .popover(item: $opened, arrowEdge: .top) { initialPage in
             Studio(p: p, selected: initialPage) { command in
                 opened = nil
@@ -181,7 +186,7 @@ struct ControlBar: View {
                 .padding(.horizontal, 7).frame(height: 32)
                 .background(.white.opacity(opened == page ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
-        }
+        }.guideTarget(GuideStep(page: page), current: guide)
     }
 }
 

@@ -60,9 +60,6 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
             p.visualizerOnly.toggle()
         }
         item(menu, "Full Screen Visualizer") { [weak owner] in owner?.run(.fullVisualizer) }
-        item(menu, "Style Tour (24 Seconds)", "5", checked: { [session] in session.touring }) {
-            [session] in session.toggleTour()
-        }
         let backgrounds = submenu(menu, "Background")
         for option in Backdrop.allCases {
             item(backgrounds, option.rawValue, checked: { [p] in p.background == option }) { [p] in
@@ -125,6 +122,7 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
         playback(submenu(main, "Playback"))
         let view = submenu(main, "View")
         display(view)
+        item(view, "Show Player Guide") { [weak owner] in owner?.run(.guide) }
         item(view, "Toggle Full Screen", "f") { [weak owner] in owner?.run(.fullscreen) }
         let lyrics = submenu(main, "Lyrics")
         item(lyrics, "Import Timed Lyrics…", "o") { [weak owner] in owner?.run(.importFile) }

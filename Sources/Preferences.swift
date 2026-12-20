@@ -48,7 +48,6 @@ final class Preferences: ObservableObject {
         }
     }
     @Published var autoVisuals: Bool { didSet { save(autoVisuals, "autoVisuals") } }
-    @Published var tourCaption: String?
     @Published var notice: PlaybackNotice?
 
     var visibleOrb: Orb {
