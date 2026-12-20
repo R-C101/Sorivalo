@@ -280,7 +280,7 @@ final class Canvas: NSView {
                 guard f.position != old?.position || f.pulse != old?.pulse else { return }
             case .bars, .strips, .meter:
                 guard f.bands != old?.bands || smoothed != f.bands else { return }
-            case .stars, .wave, .glass:
+            case .stars, .wave, .glass, .coastline:
                 guard f.position != old?.position || f.bands != old?.bands || f.pulse != old?.pulse
                 else { return }
             }
@@ -349,7 +349,7 @@ extension Frame {
         case .off: return false
         case .type: return age < 0.36 || (!cue.lineOnly && age < (cue.end - cue.start) * 0.65)
         case .karaoke: return age < 0.36 || (!cue.lineOnly && remaining > 0)
-        case .lines, .messages, .roll, .focus, .departure: return age < 0.36
+        case .paper, .lines, .messages, .roll, .focus, .departure: return age < 0.36
         case .words, .echo:
             return (!cue.lineOnly || lyrics == .echo) && age < 0.30
         case .curl: return !cue.lineOnly && age < 0.30

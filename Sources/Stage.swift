@@ -37,6 +37,7 @@ struct Frame {
     var light: Lighting = .pulse
     var brightness: Double = 1
     var bands = Bands.zero
+    var coastline = Coastline()
     var cue: Cue? { score.cue(at: position + offset) }
 }
 
@@ -184,21 +185,38 @@ func styleSheet() throws {
     let modes = Typography.allCases.filter { $0 != .off }
     let effects = Lighting.allCases.filter { $0 != .off }
     let stage = Stage()
-    let rows = (modes.count + 2) / 3
+    let extras: [Orb] = [.lathe, .tesla]
+    let rows = (modes.count + extras.count + 2) / 3
     let sample = bitmap(1560, rows * 355) { c in
         c.setFillColor(rgb(0x110d17).cgColor)
         c.fill(CGRect(x: 0, y: 0, width: 1560, height: rows * 355))
-        for (i, mode) in modes.enumerated() {
+        for i in 0..<(modes.count + extras.count) {
+            let mode = modes.indices.contains(i) ? modes[i] : Typography.off
             var f = Frame()
             f.estimateWords = true
             f.lyrics = mode
             f.light = effects[(i + 8) % effects.count]
             f.position = mode == .sky ? 8.3 : 7.42
+            if mode == .paper {
+                f.light = .coastline
+                for n in 0...163 {
+                    f.position = Double(n) / 20
+                    f.pulse = exp(-7 * f.position.truncatingRemainder(dividingBy: 0.4))
+                    f.updateBands(nil)
+                    f.coastline.record(time: f.position, bands: f.bands, pulse: f.pulse)
+                }
+            } else if mode == .off {
+                f.orb = extras[i - modes.count]
+                f.configurePresentation(orb: f.orb, lyrics: .off, artwork: false, visualizerOnly: true)
+                f.background = .black
+                f.light = .off
+            }
             f.updateBands(nil)
             c.saveGState()
             c.translateBy(x: CGFloat(i % 3) * 520 + 10, y: CGFloat(rows - 1 - i / 3) * 355 + 48)
             stage.label(
-                mode.rawValue + "   /   " + f.light.rawValue, CGRect(x: 0, y: -22, width: 500, height: 0), 17)
+                mode == .off ? f.orb.rawValue : mode.rawValue + "   /   " + f.light.rawValue,
+                CGRect(x: 0, y: -22, width: 500, height: 0), 17)
             c.scaleBy(x: 0.455, y: 0.455)
             let bounds = CGRect(x: 0, y: 0, width: 1100, height: 650)
             c.clip(to: bounds)

@@ -122,6 +122,7 @@ final class ListeningSession {
             orb: p.visibleOrb, lyrics: automatic ? .off : p.visibleLyrics,
             artwork: p.artwork, visualizerOnly: p.visualizerOnly || solo)
         state.background = p.source == .local && !localHasCover ? .black : p.background
+        if state.light != p.visibleLight { state.coastline = Coastline() }
         state.light = p.visibleLight
         configureAnalyzer()
     }
@@ -209,6 +210,7 @@ final class ListeningSession {
         current = track
         preferences.songStyles = SongStyles.next(preferences)
         state.track = track
+        state.coastline = Coastline()
         preferences.offset = 0
         display(Score())
         onSleeve?(nil)
@@ -349,7 +351,7 @@ final class ListeningSession {
         player.setSensitivity(preferences.sensitivity)
         // Only modes that draw individual bands need a Fourier transform.
         switch state.light {
-        case .bars, .strips, .wave, .meter, .stars, .glass: tap.spectrumEnabled = true
+        case .bars, .strips, .wave, .meter, .stars, .glass, .coastline: tap.spectrumEnabled = true
         default: tap.spectrumEnabled = state.orb != .off || state.lyrics == .chimes
         }
         player.spectrumEnabled = tap.spectrumEnabled
@@ -426,6 +428,9 @@ final class ListeningSession {
             state.bands = .zero
         }
         state.reduced = motionReduced || p.reduceMotion
+        if state.light == .coastline && playing && !state.reduced {
+            state.coastline.record(time: state.position, bands: state.bands, pulse: state.pulse)
+        }
         let mode =
             local
             ? "File audio"
@@ -492,6 +497,7 @@ extension ListeningSession {
             queue.duration = duration
             current = track
             state.track = track
+            state.coastline = Coastline()
             state.position = 0
             display(Score())
             state.message = ""
@@ -547,6 +553,7 @@ extension ListeningSession {
         guard preferences.source == .local, current != nil else { return }
         do {
             try player.seek(to: time)
+            state.coastline = Coastline()
             queue.position = player.position
         } catch { fileError(error) }
     }

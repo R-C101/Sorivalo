@@ -26,7 +26,22 @@ func runResolutionTests() {
     frame.resolution = .native
     frame.pulse = 1
     frame.bands = Bands(repeating: 1)
-    for light: Lighting in [.bars, .strips, .wave, .meter, .stars, .glass] {
+    for n in 0...600 {
+        frame.coastline.record(time: Double(n) / 30, bands: frame.bands, pulse: n % 10 == 0 ? 1 : 0)
+    }
+    frame.position = 20
+    let count = frame.coastline.ridges.count
+    expect(
+        (16...41).contains(count) && frame.coastline.ridges.first!.time > 12,
+        "Coastline retains a bounded eight seconds of attacks")
+    frame.coastline.record(time: 20, bands: .zero, pulse: 0)
+    expect(frame.coastline.ridges.count == count, "Coastline holds the landscape during pause")
+    var seek = frame.coastline
+    seek.record(time: 3, bands: .zero, pulse: 0)
+    expect(
+        seek.ridges.count == 1 && seek.ridges.first?.heights.max() == 0,
+        "Coastline resets on seek and flattens in silence")
+    for light: Lighting in [.bars, .strips, .wave, .meter, .stars, .glass, .coastline] {
         frame.light = light
         let regions = light.paintRegions(in: display)
         let area = regions.reduce(0) { $0 + $1.width * $1.height }

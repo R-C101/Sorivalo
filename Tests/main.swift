@@ -108,6 +108,7 @@ runPresentationTests()
 runResolutionTests()
 
 testStyles()
+if CommandLine.arguments.contains("--metal") { try testMetal() }
 runQueueTests()
 try await testLibrary()
 if CommandLine.arguments.contains("--sample") {

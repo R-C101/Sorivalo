@@ -2,7 +2,9 @@ import Cocoa
 
 extension OrbView {
     /// Core Graphics path for machines without a Metal device and offline exports.
-    nonisolated static func drawFallback(_ c: CGContext, in rect: CGRect, frame: Frame, sleeve: Sleeve) {
+    nonisolated static func drawFallback(
+        _ c: CGContext, in rect: CGRect, frame: Frame, sleeve: Sleeve, grooves: Bands? = nil
+    ) {
         guard frame.orb != .off, !rect.isEmpty else { return }
         c.saveGState()
         defer { c.restoreGState() }
@@ -10,6 +12,12 @@ extension OrbView {
         let beat = frame.reduced ? 0.2 : frame.pulse
         let radius = min(rect.width, rect.height) * (0.37 + 0.068 * beat)
         c.translateBy(x: rect.midX, y: rect.midY)
+        if frame.orb == .lathe {
+            let scale = min(rect.width, rect.height) * 0.45
+            c.scaleBy(x: scale, y: scale)
+            drawLathe(c, time: t, frame: frame, colors: sleeve.colors, grooves: grooves)
+            return
+        }
         c.scaleBy(x: radius, y: radius)
         let a = sleeve.hot
         let b = sleeve.cool
@@ -65,6 +73,8 @@ extension OrbView {
         c.setFillColor(dark.cgColor)
         c.fill(disk)
         switch frame.orb {
+        case .tesla:
+            drawTesla(c, time: t, beat: beat, frame: frame, colors: sleeve.colors)
         case .retro:
             c.rotate(by: 0.34 + 0.12 * sin(t))
             c.setLineWidth(0.009)
@@ -122,6 +132,114 @@ extension OrbView {
         glow(
             CGPoint(x: -0.43, y: 0.63), 0.20,
             [Color.white.withAlphaComponent(0.64), Color.white.withAlphaComponent(0)])
+    }
+
+    private nonisolated static func drawLathe(
+        _ c: CGContext, time: Double, frame: Frame, colors: Palette, grooves: Bands?
+    ) {
+        let bands = frame.reduced ? Bands(repeating: 0.25) : frame.bands
+        let history = frame.reduced ? bands : grooves ?? bands
+        let bass = Double((0..<7).reduce(Float.zero) { $0 + bands[$1] }) / 7
+        let high = Double((19..<32).reduce(Float.zero) { $0 + bands[$1] }) / 13
+        let pitch = 0.39 + 0.14 * sin(time * 0.36)
+        let sp = sin(pitch), cp = cos(pitch)
+        c.rotate(by: -0.53 + 0.14 * cos(time * 0.22))
+        c.setLineJoin(.round)
+        let phase = (time * 8).truncatingRemainder(dividingBy: 1)
+        c.setFillColor(rgb(0x090814).withAlphaComponent(0.21).cgColor)
+        for i in 0...60 {
+            let v = Double(i) / 60
+            let age = min(31, max(0, 1 + (1 - v) * 30 - phase))
+            let k = min(30, Int(age))
+            let note = Double(history[k]) + Double(history[k + 1] - history[k]) * (age - Double(k))
+            let shoulder = 0.31 + 0.102 * cos(10 * v - 3.8) - 0.053 * cos(5.8 * v)
+            let base = shoulder + 0.161 * note + 0.097 * bass + 0.067 * pow(abs(2 * v - 1), 12)
+            let y = (1.46 * v - 0.73) * cp
+            let path = CGMutablePath()
+            for j in 0..<96 {
+                let a = Double(j) * .pi / 48
+                let twist = a + 1.63 * v + time * 0.52
+                let r = base + 0.042 * cos(4 * twist) + (0.005 + 0.022 * high) * cos(12 * twist)
+                let point = CGPoint(x: r * cos(a), y: y - sp * r * sin(a))
+                if j == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+            let tint = colors.tint(1 - v)
+            let rim = i == 0 || i == 60
+            c.addPath(path)
+            c.setLineWidth(rim ? 0.011 : 0.006)
+            c.setStrokeColor(tint.withAlphaComponent(i.isMultiple(of: 2) ? 0.94 : 0.48).cgColor)
+            c.drawPath(using: .fillStroke)
+            if i.isMultiple(of: 2) {
+                c.addPath(path)
+                c.setLineWidth(rim ? 0.005 : 0.002)
+                c.setStrokeColor(Color.white.withAlphaComponent(0.28 + 0.48 * high).cgColor)
+                c.strokePath()
+            }
+        }
+    }
+
+    private nonisolated static func drawTesla(
+        _ c: CGContext, time: Double, beat: Double, frame: Frame, colors: Palette
+    ) {
+        let a = colors.hot, b = colors.cool, shade = rgb(0x0b0c18)
+        c.translateBy(x: 0, y: 0.06)
+        c.setLineCap(.round)
+        c.setStrokeColor(a.withAlphaComponent(0.56).cgColor)
+        c.setLineWidth(0.006)
+        c.strokeEllipse(in: CGRect(x: -0.89, y: -0.89, width: 1.78, height: 1.78))
+        let bolts = CGMutablePath()
+        let forks = CGMutablePath()
+        for k in 0..<9 {
+            let phase = Double(k) * 2 * .pi / 9 - time * 0.13
+            let r0 = 0.30 / sqrt(1 + 4 * pow(sin(phase), 2))
+            let strength = frame.reduced ? 0.25 : Double(frame.bands[k * 3])
+            let seed = Double(k) * 11.63
+            for j in 0...48 {
+                let v = Double(j) / 48
+                let r = r0 + (0.89 - r0) * v
+                let bend = 0.09 * sin(17 * v + seed + time * 1.7) + 0.045 * sin(35 * v - seed - time * 3)
+                let angle = phase + bend + (0.045 + 0.064 * strength) * sin(135 * v + seed + time * 6.5)
+                let point = CGPoint(x: r * cos(angle), y: r * sin(angle))
+                if j == 0 { bolts.move(to: point) } else { bolts.addLine(to: point) }
+                if j == 12 || j == 26 { forks.move(to: point) }
+                if (13...23).contains(j) || (27...37).contains(j) {
+                    let offset = j < 24 ? Double(j - 12) : Double(26 - j)
+                    forks.addLine(
+                        to: CGPoint(x: r * cos(angle + 0.019 * offset), y: r * sin(angle + 0.019 * offset)))
+                }
+            }
+        }
+        for (width, tint) in [
+            (0.041, b.withAlphaComponent(0.23)), (0.014, b), (0.004 + 0.006 * beat, Color.white),
+        ] {
+            c.setStrokeColor(tint.cgColor)
+            c.setLineWidth(width)
+            c.addPath(bolts)
+            c.strokePath()
+            c.setLineWidth(width * 0.42)
+            c.addPath(forks)
+            c.strokePath()
+        }
+        c.setFillColor(shade.cgColor)
+        let foot = CGRect(x: -0.30, y: -0.70, width: 0.60, height: 0.18)
+        c.fillEllipse(in: foot)
+        c.setStrokeColor(b.cgColor)
+        c.setLineWidth(0.012)
+        c.strokeEllipse(in: foot)
+        c.fill(CGRect(x: -0.14, y: -0.58, width: 0.28, height: 0.54))
+        for j in 0...18 {
+            let y = -0.58 + Double(j) * 0.024
+            c.setFillColor(shade.cgColor)
+            c.setStrokeColor(colors.tint(Double(j) / 18).cgColor)
+            c.addEllipse(in: CGRect(x: -0.14, y: y - 0.04, width: 0.28, height: 0.08))
+            c.drawPath(using: .fillStroke)
+        }
+        for (width, tint) in [(0.22, shade), (0.19, b), (0.12, shade), (0.088, a), (0.038, Color.white)] {
+            c.setStrokeColor(tint.cgColor)
+            c.setLineWidth(width)
+            c.strokeEllipse(in: CGRect(x: -0.294, y: -0.105 - width * 0.12, width: 0.588, height: 0.24))
+        }
     }
 
     // Project the same knot used by Metal. Sort only the ribbon segments,

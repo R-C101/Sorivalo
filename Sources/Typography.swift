@@ -16,6 +16,7 @@ enum Typography: String, CaseIterable {
     case departure = "Split flap"
     case vinyl = "Vinyl"
     case chimes = "Glass chimes"
+    case paper = "Paper Chorus"
     case off = "Off"
 }
 
@@ -404,6 +405,7 @@ extension Stage {
             center(text, dy, 29 + 23 * incoming, Color.white.withAlphaComponent(opacity), bold)
             if !overlay { center(line.following, dy - 77, 29, dim.withAlphaComponent(0.73 * incoming), bold) }
         case .departure: departure(c, f, line, area, scale: s, overlay: overlay)
+        case .paper: paperChorus(c, f, line, area, scale: s, overlay: overlay)
         case .chimes: chimes(c, f, line, area, scale: s, overlay: overlay)
         case .vinyl: vinyl(c, f, line, area, scale: s, overlay: overlay)
         case .sky:

@@ -186,7 +186,7 @@ private struct Studio: View {
                         "mic.fill",
                         "square.stack.3d.up.fill", "keyboard", "square.3.layers.3d", "sparkles",
                         "text.line.first.and.arrowtriangle.forward", "seal.fill", "rainbow", "scope",
-                        "rectangle.split.2x1", "opticaldisc", "pianokeys",
+                        "rectangle.split.2x1", "opticaldisc", "pianokeys", "map.fill",
                         "eye.slash",
                     ])
 
@@ -196,7 +196,8 @@ private struct Studio: View {
                     symbols: [
                         "waveform.path.ecg", "chart.bar.fill", "equal.rectangle", "water.waves",
                         "circle.dashed",
-                        "viewfinder", "gauge.with.dots.needle.67percent", "sparkles", "diamond", "sun.max",
+                        "viewfinder", "gauge.with.dots.needle.67percent", "sparkles", "diamond", "mountain.2",
+                        "sun.max",
                         "eye.slash",
                     ])
                 HStack {
@@ -219,7 +220,10 @@ private struct Studio: View {
             case .orb:
                 gallery(
                     Orb.allCases, selection: Binding(get: { p.visibleOrb }, set: p.chooseOrb),
-                    symbols: ["circle.slash", "aqi.medium", "globe", "bolt.fill", "drop.fill", "infinity"])
+                    symbols: [
+                        "circle.slash", "aqi.medium", "globe", "bolt.fill", "drop.fill", "infinity", "cylinder",
+                        "bolt.horizontal.circle",
+                    ])
                 BackgroundPicker(selection: $p.background)
                 PalettePicker(p: p)
                 if p.colors == .custom { Button("Edit colors in Visuals…") { action(.visualSettings) } }

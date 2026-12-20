@@ -2,6 +2,7 @@ import Foundation
 
 func runSceneTests() {
     testBubbleMotion()
+    testPaperChorus()
     let score = Score(cues: [
         Cue(start: 0, end: 0.5, text: "Stay", line: "Stay here!", measured: true, row: 0),
         Cue(start: 0.5, end: 0.57, text: "here", line: "Stay here!", measured: true, row: 0),
@@ -93,4 +94,33 @@ private func testBubbleMotion() {
                 "Message \(Int(t)) scrolls up from its previous position in \(overlay ? "overlay" : "window")")
         }
     }
+}
+
+private func testPaperChorus() {
+    let score = Score.lrc(
+        "[00:00.00]Keep <00:01>the <00:02>last <00:03>word<00:04>\n[00:14.00]New day",
+        duration: 18)
+    func visible(_ score: Score, _ time: Double) -> [String] {
+        let phrase = Phrase(score, time, style: .paper)!
+        let ribbon = PaperRibbon(score.cues, at: phrase.index)
+        return Array(ribbon.words.prefix(ribbon.visible))
+    }
+    let phrase = ["Keep", "the", "last", "word"]
+    expect(
+        visible(score, 1.999) == ["Keep", "the"] && visible(score, 2) == ["Keep", "the", "last"],
+        "paper opens one fold at each cue")
+    expect(
+        visible(score, 13.99) == phrase && visible(score, 14) == ["New"],
+        "paper retains the last fold until the next entrance")
+    expect(
+        visible(Score.lrc("[00:00]Keep the last word", duration: 5).lineSynced(), 0) == phrase,
+        "paper reveals every fold together for line timing")
+    expect(
+        Phrase(score, 2, style: .paper, reduced: true)?.wordArrival == 1,
+        "paper opens immediately with reduced motion")
+    let widths: [Double] = [240, 135, 185, 278, 490, 205, 79, 114, 87]
+    let rows = PaperRibbon.rows(widths)
+    expect(
+        rows.count == 3 && Array(rows.joined()) == Array(widths.indices),
+        "paper balances long lines without discarding a word")
 }

@@ -62,6 +62,9 @@ extension Lighting {
     /// Animated borders have a transparent center. Keep that area out of
     /// the CPU raster path on large displays. Rectangles never overlap.
     func paintRegions(in b: CGRect) -> [CGRect] {
+        if self == .coastline {
+            return [CGRect(x: b.minX, y: b.minY, width: b.width, height: ceil(0.16 * b.height + 5))]
+        }
         let horizontal = self == .bars || self == .wave || self == .glass || self == .stars
         let vertical = self == .strips || self == .meter || self == .glass || self == .stars
         let y = horizontal ? min(floor(b.height / 2), ceil(0.1 * b.height + 5)) : 0

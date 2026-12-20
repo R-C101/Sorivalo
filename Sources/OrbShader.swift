@@ -87,8 +87,69 @@ let orbShader = """
         return (body + light + glint*0.83)*occlusion;
     }
 
+    // Turn the recent envelope around an axis. Increasing v points toward
+    // the mouth, where the newest groove starts. The slow helical twist
+    // gives the treble-sensitive facets a different phase at each height.
+    float latheRadius(float v, float a, constant Params& u) {
+        float age = clamp(1.0 + (1.0-v)*30.0-u.scene.w,0.0,31.0);
+        uint k = min(uint(age),30u);
+        float note = mix(u.spectrum[k],u.spectrum[k+1],smoothstep(0.0,1.0,age-float(k)));
+        float phase = a + 1.63*v + u.scene.y*0.52;
+        float shoulder = 0.31 + 0.102*cos(10.0*v-3.8) - 0.053*cos(5.8*v);
+        float ribs = 0.042*cos(4.0*phase) + (0.005+0.022*u.levels.w)*cos(12.0*phase);
+        return shoulder + 0.161*note + ribs + 0.097*u.levels.y + 0.067*pow(abs(2*v-1),12.0);
+    }
+
+    Raster lathe(uint id, constant Params& u) {
+        float v = float(id/257)/128;
+        float a = float(id%257)*(2*pi/256);
+        float r = latheRadius(v,a,u);
+        float drdy = (latheRadius(v+0.002,a,u)-latheRadius(v-0.002,a,u))/(0.004*1.46);
+        float drda = (latheRadius(v,a+0.005,u)-latheRadius(v,a-0.005,u))/0.01;
+        float3 radial = float3(cos(a),0,sin(a));
+        // Leave room for a flared lip at maximum bass and tilt.
+        float3 p = 0.9*(radial*r + float3(0,1.46*v-0.73,0));
+        float3 n = normalize(radial - float3(-radial.z,0,radial.x)*(drda/r)-float3(0,drdy,0));
+        float lean = 0.39+0.14*sin(u.scene.y*0.36);
+        float tilt = -0.53+0.14*cos(u.scene.y*0.22);
+        p.yz = rotate2(p.yz,lean);
+        n.yz = rotate2(n.yz,lean);
+        p.xy = rotate2(p.xy,tilt);
+        n.xy = rotate2(n.xy,tilt);
+        Raster out;
+        out.position = float4(p.xy,0.5-p.z*0.44,1.0);
+        out.n = n;
+        out.depth = p.z;
+        out.knot = float3(a,v,r);
+        return out;
+    }
+
+    float4 cutGlass(Raster v, constant Params& u) {
+        float a = v.knot.x, height = v.knot.y, r = v.knot.z;
+        float3 n = normalize(v.n);
+        float3 refl = reflect(float3(0,0,-1),n);
+        float fresnel = pow(1-saturate(abs(n.z)),2.25);
+        float3 dye = mix(u.cool.rgb,u.warm.rgb,smoothstep(0.08,0.89,height+0.1*sin(a*2)));
+        float3 rim = mix(dye,float3(1),0.68);
+        // Antialias thin engraved rings in screen space, including at grazing angles.
+        float lat = height*30.0 + u.scene.w;
+        float w = max(0.035,fwidth(lat));
+        float d = abs(fract(lat+0.5)-0.5);
+        float line = (1-smoothstep(0.025,0.053+w*0.69,d))*min(1.0,0.23/w);
+        float lip = 1-smoothstep(0.002,0.01+0.02*w,min(height,1-height));
+        float spec = exp(-abs(refl.x+0.42+refl.y*0.24)*17.0);
+        spec += 0.7*exp(-abs(refl.x-0.71)*34.0);
+        float internal = pow(0.5+0.5*sin(4.0*a+10.0*height+0.84*u.scene.y),5.0);
+        float bright = 0.35+0.65*smoothstep(-0.43,0.28,v.depth);
+        float3 color = dye*(0.14+0.44*internal+0.29*r+0.46*fresnel+line*0.48);
+        color += rim*(spec*0.86+fresnel*0.67+line*(0.28+u.levels.w*0.58)+lip);
+        float alpha = saturate(0.68+0.5*fresnel+0.3*line+0.45*spec+lip);
+        return float4(color*alpha*bright,alpha);
+    }
+
     vertex Raster orbVertex(uint id [[vertex_id]], constant Params& u [[buffer(0)]]) {
         if (u.scene.x == 5) return trefoil(id,u);
+        if (u.scene.x == 6) return lathe(id,u);
         Raster v;
         v.knot = float3(0);
         if (u.scene.x == 1) {
@@ -204,8 +265,117 @@ let orbShader = """
         return lights + u.warm.rgb*exp(-radius*7.0)*2.4 + (1-smoothstep(core,core+0.016,radius));
     }
 
+    // A sector contains one discharge and two forks. The cost per fragment
+    // stays constant as the number of electrodes increases. Use linear noise
+    // between knots so the channels bend at sharp, irregular angles.
+    float arcHash(float x) {
+        float f = fract(x*0.1031);
+        f *= f+33.33;
+        return fract(f*(f+f))*2-1;
+    }
+
+    float arcNoise(float x) {
+        return mix(arcHash(floor(x)),arcHash(floor(x)+1),fract(x));
+    }
+
+    float spark(float d, float width, float pixel) {
+        return (1-smoothstep(0.0,width+pixel,d))*min(1.0,width/pixel+0.34);
+    }
+
+    float3 discharge(float2 p, constant Params& u) {
+        float r = length(p), t = u.scene.y, beat = u.levels.x, high = u.levels.w;
+        float sectors = 9.0;
+        float angle = (atan2(p.y,p.x)+t*0.13)*sectors/(2*pi);
+        float arm = floor(angle+0.5);
+        float seed = 17.0*(arm-sectors*floor(arm/sectors));
+        float unit = (2*pi/sectors)*r;
+        float sy = sin(arm*2*pi/sectors-t*0.13);
+        float origin = 0.30*rsqrt(1+4*sy*sy);
+        float v = saturate((r-origin)/(0.88-origin));
+        float channel = v+0.024*sin(t*5+seed);
+        float rough = arcNoise(5*channel+seed+0.68*t)*0.16;
+        rough += arcNoise(14*channel+seed*3-t)*0.088;
+        rough += arcNoise(35*channel+seed*5+t*2)*0.051;
+        rough += arcNoise(86*channel+seed*9-t*5)*(0.015+0.018*high);
+        float dx = fract(angle+0.5)-0.5;
+        float d = abs(dx-rough)*unit;
+        float live = 0.5 + 0.5*arcNoise(seed*1.4+t*3.3);
+        float energy = saturate(0.18+0.46*beat+0.4*high+0.61*live);
+        float gate = smoothstep(origin,origin+0.05,r)*(1-smoothstep(0.86,0.9,r));
+        float pixel = max(0.0015,u.scene.z*1.05);
+        float core = spark(d,0.0022+beat*0.0035,pixel);
+        float halo = 0.50*exp(-d*94)+0.24*exp(-d*20);
+        for (int i=0;i<2;i++) {
+            float branch = i==0 ? 0.21 : 0.55;
+            float f = (v-branch)*3;
+            float fork = (i==0 ? 1.0 : -1.0)*saturate(f)*(0.23+0.13*arcNoise(seed+channel*17+t));
+            float dist = abs(dx-rough-fork)*unit;
+            float fade = smoothstep(0.0,0.07,f)*(1-smoothstep(0.22,1.0,f));
+            core += spark(dist,0.0015,pixel)*fade*0.66;
+            halo += 0.39*exp(-dist*94)*fade;
+        }
+        float contact = length(float2(d,r-0.865));
+        float3 tint = mix(u.cool.rgb,u.warm.rgb,v);
+        float3 path = mix(tint,float3(1),0.82)*core*1.6+tint*halo;
+        return (path*gate+u.warm.rgb*exp(-contact*40)) * (energy*energy+0.13);
+    }
+
+    // Ray-test just the small box occupied by the toroidal terminal. Tilt the
+    // local frame to reveal its inner wall and the windings under the front lip.
+    float3 terminal(float2 p, float3 background, constant Params& u) {
+        if (abs(p.x)>0.41 || abs(p.y)>0.24) return background;
+        float3 q = float3(p,0.4);
+        q.yz = rotate2(q.yz,-0.45);
+        float3 direction = float3(0,-0.4349655,-0.9004471);
+        float d = 1.0;
+        for (int i=0;i<14;i++) {
+            d = length(float2(length(q.xz)-0.294,q.y))-0.108;
+            if (d < 0.001 || q.z < -0.49) break;
+            q += direction*d;
+        }
+        if (d>0.006) return background;
+        float3 n = normalize(q-float3(normalize(q.xz).x,0,normalize(q.xz).y)*0.294);
+        n.yz = rotate2(n.yz,0.45);
+        float3 metal = chrome(n,0.705,u);
+        float charge = 0.5+0.5*cos(9*atan2(q.z,q.x)-u.scene.y*1.17);
+        float corona = pow(charge,14.0)*pow(1-saturate(n.z),1.5);
+        return metal + 0.12 + 0.62*u.cool.rgb*corona*(1+u.levels.x);
+    }
+
+    float3 tesla(float2 xy, constant Params& u) {
+        float2 p = xy-float2(0,0.06);
+        float rad = length(p);
+        float3 col = 0.12*u.cool.rgb*exp(-rad*2.6);
+        if (rad>0.11 && rad<0.97) col += discharge(p,u);
+        // The pedestal is a stack of polished disks. Each winding follows
+        // an ellipse, with the visible half projected down toward the viewer.
+        float x = p.x, y = p.y;
+        float foot = length(float2(x,(y+0.61)*3.2));
+        if (foot < 0.30) {
+            float lip = exp(-abs(foot-0.259)*78);
+            col = (0.12+0.63*lip)*mix(u.cool.rgb,u.warm.rgb,0.5+1.6*x)+0.04;
+        }
+        if (abs(x)<0.139 && y<0.0) {
+            float z = sqrt(saturate(1-x*x/(0.139*0.139)));
+            float h = y+0.039*z-0.012*x;
+            if (h > -0.59) {
+                float wire = 0.5+0.5*cos(h*2*pi/0.024);
+                float spec = exp(-abs(x+0.052)*65);
+                float3 metal = mix(u.warm.rgb,u.cool.rgb,saturate(1.0+1.7*h));
+                col = metal*(0.11+wire*0.62)*(0.32+0.72*z)+wire*spec*0.69;
+                if (h < -0.53 || h > -0.205) col = metal*(0.12+0.42*z*z)+spec*0.52;
+                col *= 1-smoothstep(-0.31,-0.12,y)*0.82;
+            }
+        }
+        col = terminal(p,col,u);
+        float rim = abs(rad-0.893);
+        col += u.warm.rgb*(0.27*exp(-rim*45)+0.54*exp(-rim*296));
+        return col;
+    }
+
     fragment float4 orbFragment(Raster in [[stage_in]], constant Params& u [[buffer(0)]]) {
         if (u.scene.x == 5) return float4(nacre(in,u),1);
+        if (u.scene.x == 6) return cutGlass(in,u);
         if (u.scene.x == 1) return float4(chrome(normalize(in.n),in.depth,u),1);
         float size = 0.775+0.126*u.levels.x+0.045*u.levels.y;
         float2 xy = in.n.xy/size;
@@ -216,7 +386,8 @@ let orbShader = """
         if (u.scene.x == 2) {
             color += wire(p,u) + 0.18*wire(float3(p.xy,-p.z),u);
         } else if (r < 1.0) {
-            color += u.scene.x == 3 ? streamer(p,u) : lava(p,u);
+            if (u.scene.x == 7) color += tesla(xy,u);
+            else color += u.scene.x == 3 ? streamer(p,u) : lava(p,u);
             float shine = pow(saturate(dot(p,normalize(float3(-0.5,0.62,0.73)))),56.0);
             color += shine*0.72 + 0.38*pow(1.0-p.z,3.0)*u.cool.rgb;
         }

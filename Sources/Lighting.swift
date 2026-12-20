@@ -10,6 +10,7 @@ enum Lighting: String, CaseIterable {
     case meter = "Twin VU"
     case stars = "Sparks"
     case glass = "Cut glass"
+    case coastline = "Coastline"
     case steady = "Steady"
     case off = "Off"
 }
@@ -160,6 +161,7 @@ extension Stage {
                 c.setFillColor(tint((sin(x) + 1) * 0.5).withAlphaComponent(1 - d).cgColor)
                 c.fillEllipse(in: CGRect(x: px - radius, y: py - radius, width: 2 * radius, height: 2 * radius))
             }
+        case .coastline: drawCoastline(c, b, f, controls: controls && !overlay)
         case .glass: glassEdge(c, bounds: b, frame: f, controls: controls && !overlay)
         case .off: break
         }

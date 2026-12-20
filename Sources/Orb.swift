@@ -9,8 +9,10 @@ enum Orb: String, CaseIterable {
     case plasma = "Plasma"
     case lava = "Lava"
     case torus = "Trefoil"
+    case lathe = "Sound Lathe"
+    case tesla = "Tesla Coil"
 
-    fileprivate var index: Float {
+    var index: Float {
         switch self {
         case .off: return 0
         case .ferro: return 1
@@ -18,13 +20,43 @@ enum Orb: String, CaseIterable {
         case .plasma: return 3
         case .lava: return 4
         case .torus: return 5
+        case .lathe: return 6
+        case .tesla: return 7
         }
+    }
+}
+
+/// One groove every eighth of a second, independent of display cadence.
+/// Keep the strongest attack in each slice. The shader slides continuously
+/// between slices so a peak travels down the glass without jumping.
+struct LatheHistory {
+    private var track: Track?
+    private var slice = 0
+    private(set) var grooves: Bands = .zero
+
+    mutating func record(_ song: Track, at time: Double, strength: Float) -> Float {
+        let phase = max(0, time) * 8
+        let index = Int(phase)
+        let steps = index - slice
+        if track != song || steps < 0 || steps > 5 {
+            grooves = Bands(repeating: strength)
+            track = song
+        } else if steps > 0 {
+            for i in stride(from: 31, through: steps, by: -1) {
+                grooves[i] = grooves[i - steps]
+            }
+            for i in 0..<steps { grooves[i] = strength }
+        } else {
+            grooves[0] = max(strength, grooves[0])
+        }
+        slice = index
+        return Float(phase - Double(index))
     }
 }
 
 /// This layout is shared with the MSL uniform buffer. Keeping each lane at
 /// 16-byte alignment avoids relying on the packing of Swift Bool or CGFloat.
-private struct OrbInput: Equatable {
+struct OrbInput: Equatable {
     var scene: SIMD4<Float>
     var levels: SIMD4<Float>
     var warm: SIMD4<Float>
@@ -59,6 +91,7 @@ final class OrbView: NSView, MTKViewDelegate {
     private var resolution: RenderResolution = .high
     private var fallback: (Frame, Sleeve)?
     private var lastUpdate = CACurrentMediaTime()
+    private var history = LatheHistory()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -88,6 +121,15 @@ final class OrbView: NSView, MTKViewDelegate {
         let dt = min(1, max(0, now - lastUpdate))
         lastUpdate = now
         var next = OrbInput(frame, sleeve: sleeve)
+        if frame.orb == .lathe {
+            if frame.reduced {
+                next.spectrum = Bands(repeating: 0.25)
+            } else {
+                let strength = 0.42 * next.levels.x + 0.38 * next.levels.y + 0.20 * next.levels.z
+                next.scene.w = history.record(frame.track, at: frame.position, strength: strength)
+                next.spectrum = history.grooves
+            }
+        }
         if let previous = input, !frame.reduced, previous.scene.x == next.scene.x {
             let amount = 1 - exp(-Float(dt) / 0.052)
             if frame.orb == .torus {
@@ -176,7 +218,7 @@ final class OrbView: NSView, MTKViewDelegate {
         guard let c = NSGraphicsContext.current?.cgContext else { return }
         c.clear(dirtyRect)
         if let (frame, sleeve) = fallback {
-            Self.drawFallback(c, in: bounds, frame: frame, sleeve: sleeve)
+            Self.drawFallback(c, in: bounds, frame: frame, sleeve: sleeve, grooves: input?.spectrum)
         }
     }
 
@@ -190,7 +232,7 @@ final class OrbView: NSView, MTKViewDelegate {
 
 // Resources are immutable after construction. The only encoder entry point
 // runs on the main actor, and the completion handler signals the semaphore.
-private final class OrbRenderer: @unchecked Sendable {
+final class OrbRenderer: @unchecked Sendable {
     private let queue: MTLCommandQueue
     private let mesh: MTLBuffer
     private let count: Int
@@ -242,13 +284,24 @@ private final class OrbRenderer: @unchecked Sendable {
             slots.signal()
             return
         }
+        encode(input, width: drawable.texture.width, into: encoder)
+        encoder.endEncoding()
+        command.addCompletedHandler { [slots] _ in slots.signal() }
+        command.present(drawable)
+        command.commit()
+    }
+
+    @MainActor
+    func encode(_ input: OrbInput, width: Int, into encoder: MTLRenderCommandEncoder) {
         var data = input
-        data.scene.z = 2 / Float(max(1, view.drawableSize.width))
+        data.scene.z = 2 / Float(max(1, width))
         encoder.setRenderPipelineState(pipeline)
         encoder.setDepthStencilState(depth)
         encoder.setVertexBytes(&data, length: MemoryLayout<OrbInput>.stride, index: 0)
         encoder.setFragmentBytes(&data, length: MemoryLayout<OrbInput>.stride, index: 0)
-        if input.scene.x == Orb.ferro.index || input.scene.x == Orb.torus.index {
+        if input.scene.x == Orb.ferro.index || input.scene.x == Orb.torus.index
+            || input.scene.x == Orb.lathe.index
+        {
             let indexCount = input.scene.x == Orb.torus.index ? 32 * 256 * 6 : count
             encoder.drawIndexedPrimitives(
                 type: .triangle, indexCount: indexCount, indexType: .uint16,
@@ -256,9 +309,5 @@ private final class OrbRenderer: @unchecked Sendable {
         } else {
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
-        encoder.endEncoding()
-        command.addCompletedHandler { [slots] _ in slots.signal() }
-        command.present(drawable)
-        command.commit()
     }
 }
