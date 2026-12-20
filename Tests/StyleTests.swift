@@ -6,6 +6,9 @@ func testStyles() {
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     let p = Preferences(defaults: defaults)
+    expect(
+        p.orb == .ferro && p.lyrics == .words && p.light == .coastline,
+        "fresh setup and skipped style choices use Ferrofluid, Words and Coastline")
     p.orb = .lava
     p.light = .bars
     p.lyrics = .messages
@@ -53,6 +56,9 @@ func testStyles() {
     p.customColors = CustomColors([0x99bbff, 0x22ffff, 0xef3588])
     p.colors = .custom
     let loaded = Preferences(defaults: defaults)
+    expect(
+        loaded.orb == .off && loaded.lyrics == .off && loaded.light == .off,
+        "new welcome defaults preserve saved Off choices")
     expect(
         loaded.customColors.values == p.customColors.values && loaded.colors == .custom && loaded.shuffleLyrics
             && loaded.shuffleLights && loaded.shuffleOrb && loaded.songStyles == SongStyles(),

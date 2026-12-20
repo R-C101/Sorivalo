@@ -53,7 +53,7 @@ final class Preferences: ObservableObject {
     var automaticStage: Bool { source == .local && missingLocalTiming && autoVisuals }
     var visibleOrb: Orb {
         if orb != .off { return songStyles.orb ?? orb }
-        if visualizerOnly || (automaticStage && defaults.string(forKey: "orb") == nil) {
+        if visualizerOnly {
             return songStyles.orb ?? .ferro
         }
         return .off
@@ -145,9 +145,9 @@ final class Preferences: ObservableObject {
         algorithm = WordAlgorithm(rawValue: defaults.string(forKey: "wordAlgorithm") ?? "") ?? .adaptive
         decay = PulseDecay(rawValue: defaults.string(forKey: "pulseDecay") ?? "") ?? .natural
         delay = min(0.8, max(0, defaults.double(forKey: "delay")))
-        orb = Orb(rawValue: defaults.string(forKey: "orb") ?? "") ?? .off
+        orb = Orb(rawValue: defaults.string(forKey: "orb") ?? "") ?? .ferro
         lyrics = Typography(rawValue: defaults.string(forKey: "lyrics") ?? "") ?? .words
-        light = Lighting(rawValue: defaults.string(forKey: "light") ?? "") ?? .pulse
+        light = Lighting(rawValue: defaults.string(forKey: "light") ?? "") ?? .coastline
         customColors = CustomColors(defaults.array(forKey: "customColors") as? [Int])
         colors = VisualColors(rawValue: defaults.string(forKey: "colors") ?? "") ?? .album
         sensitivity = min(1, max(0, defaults.double(forKey: "sensitivity")))

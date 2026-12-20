@@ -23,9 +23,8 @@ struct OnboardingView: View {
         self.p = p
         self.finish = finish
         _step = State(initialValue: startAtSource ? .source : .style)
-        let restore = startAtSource || p.setupComplete
-        _lyrics = State(initialValue: restore ? p.lyrics : .paper)
-        _lights = State(initialValue: restore ? p.light : .coastline)
+        _lyrics = State(initialValue: p.lyrics)
+        _lights = State(initialValue: p.light)
         _orb = State(initialValue: p.orb)
         _colors = State(initialValue: p.colors)
     }
