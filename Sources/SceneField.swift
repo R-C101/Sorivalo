@@ -24,9 +24,10 @@ struct SceneField: Equatable {
 
 extension StageLayout {
     func field(for frame: Frame, controls: Bool) -> SceneField {
-        let slot = frame.showArtwork ? art : visualizerFrame(controls: controls)
-        guard !overlay, frame.orb == .tesla || frame.orb == .lava else { return SceneField(slot) }
-        return SceneField(bounds, subject: frame.showArtwork ? art : bounds)
+        let useAlbumSlot = frame.showArtwork && !overlay
+        let slot = useAlbumSlot ? art : visualizerFrame(controls: controls)
+        guard frame.orb == .tesla || frame.orb == .lava else { return SceneField(slot) }
+        return SceneField(bounds, subject: useAlbumSlot ? art : bounds)
     }
 }
 

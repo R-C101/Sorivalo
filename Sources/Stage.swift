@@ -113,7 +113,7 @@ final class Stage: NSObject {
         if f.orb != .off {
             c.saveGState()
             let field = layout.field(for: f, controls: controls)
-            if !f.showArtwork && f.lyrics != .off { c.setAlpha(0.54) }
+            if !overlay && !f.showArtwork && f.lyrics != .off { c.setAlpha(0.54) }
             OrbView.drawFallback(c, in: field.rect, frame: f, sleeve: sleeve, subject: field.subject)
             c.restoreGState()
         }
@@ -133,7 +133,7 @@ final class Stage: NSObject {
         let sub = Color.white.withAlphaComponent(0.76)
         c.saveGState()
         defer { c.restoreGState() }
-        if f.orb == .off { cover(c, rect: art) }
+        if layout.overlay || f.orb == .off { cover(c, rect: art) }
         if layout.overlay {
             c.setShadow(offset: CGSize(width: 0, height: -2), blur: 7, color: Color.black.cgColor)
             let x = art.maxX + 13 * s

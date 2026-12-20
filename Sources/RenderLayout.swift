@@ -48,14 +48,10 @@ struct StageLayout: Equatable {
         }
     }
 
-    /// With no album panel, let the visualizer fill the stage. The desktop
-    /// variant stays near the bottom of the screen to keep other apps usable.
+    /// Overlay text is anchored above the Dock. Keep the scene centered
+    /// independently of that strip, even when album details are visible.
     func visualizerFrame(controls: Bool) -> CGRect {
-        if overlay {
-            let side = min(bounds.height * 0.45, 260 * scale)
-            return CGRect(x: text.midX - side / 2, y: text.minY, width: side, height: side)
-        }
-        if visualizerOnly {
+        if overlay || visualizerOnly {
             let side = min(bounds.width, bounds.height)
             return CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
         }

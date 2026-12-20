@@ -198,7 +198,7 @@ final class Canvas: NSView {
         let orbChanged = old?.orb != f.orb
         if f.orb != .off && (resize || orbChanged || old?.lyrics != f.lyrics) {
             if !field.rect.isEmpty { orb.frame = field.rect }
-            orb.alphaValue = (!f.showArtwork && f.lyrics != .off) ? 0.54 : 1
+            orb.alphaValue = (!overlay && !f.showArtwork && f.lyrics != .off) ? 0.54 : 1
         }
         orb.update(f, sleeve: stage.sleeve, field: field)
         if resize || artChanged || trackChanged || orbChanged {

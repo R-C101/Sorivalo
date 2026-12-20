@@ -25,6 +25,25 @@ func runPresentationTests() {
     expect(frame.orb == .torus && frame.lyrics == .off, "chosen visualizer takes precedence")
     frame.configurePresentation(orb: .off, lyrics: .messages, artwork: true, visualizerOnly: false)
     expect(frame.orb == .off && frame.lyrics == .messages && frame.showArtwork, "restore listening layout")
+    for bounds in [window, full, CGRect(x: 0, y: 0, width: 3840, height: 2160)] {
+        for orb in Orb.allCases where orb != .off {
+            var overlayFrame = Frame()
+            for (artwork, solo) in [(true, false), (false, false), (true, true)] {
+                overlayFrame.configurePresentation(
+                    orb: orb, lyrics: .words, artwork: artwork, visualizerOnly: solo)
+                let overlay = StageLayout(
+                    bounds, frame: overlayFrame, overlay: true, controls: false, safeBottom: 85)
+                let field = overlay.field(for: overlayFrame, controls: false)
+                let fullField = orb == .tesla || orb == .lava
+                expect(
+                    field.subject.midX == bounds.midX && field.subject.midY == bounds.midY
+                        && field.radius == min(bounds.width, bounds.height) / 2
+                        && (fullField ? field.rect == bounds : field.rect.width == field.rect.height)
+                        && overlay.art.maxY < bounds.midY && overlay.art.minY >= 85,
+                    "overlay keeps \(orb.rawValue) centered above an independent album strip")
+            }
+        }
+    }
     let words = ["See", "the", "lights", "connect"]
     let score = Score(
         cues: words.enumerated().map { i, word in
