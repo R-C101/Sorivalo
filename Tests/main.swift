@@ -131,6 +131,14 @@ if CommandLine.arguments.contains("--sample") {
     let sample = URL(fileURLWithPath: "Samples/First Light.mp3")
     try await runLocalIntegrationTests(sample)
     try await LocalPlayer.verifyOffline(sample)
+    let vocal = URL(fileURLWithPath: "Samples/House Of The Rising Sun.mp3")
+    let performance = await LocalMetadata.read(vocal, duration: 20.6, limit: 384)
+    expect(performance.track.artist == "HoliznaCC0", "vocal sample identifies the performer")
+    expect(
+        performance.lyrics.hasWordTiming && performance.lyrics.cue(at: 3.4)?.text == "house"
+            && performance.lyrics.cue(at: 19.8)?.text == "boy",
+        "vocal sample has word cues relative to the excerpt")
+    try await LocalPlayer.verifyOffline(vocal)
 }
 if let i = CommandLine.arguments.firstIndex(of: "--local"), i + 1 < CommandLine.arguments.count {
     let file = URL(fileURLWithPath: CommandLine.arguments[i + 1])

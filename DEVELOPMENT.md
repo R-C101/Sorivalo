@@ -61,3 +61,11 @@ The Core Audio callback copies mono samples without allocating memory. A [worker
 </details>
 
 Before public distribution, review [Apple's signing and notarization guidance](https://developer.apple.com/macos/distribution/), provider terms and content rights. The [Spotify Developer Policy](https://developer.spotify.com/policy) restricts combining Spotify Platform content with third-party lyrics and synchronized visuals. How the [Developer Terms](https://developer.spotify.com/terms) apply to the desktop AppleScript interface remains unconfirmed.
+
+## How the demo was recorded
+
+The video uses the local player with [HoliznaCC0’s recording of House of the Rising Sun](https://freemusicarchive.org/music/holiznacc0/house-of-the-rising-sun/house-of-the-rising-sun/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The video starts 26.4 seconds into the recording. A matching enhanced LRC file supplies the word times. These timings were prepared for this performance. They are not generated live.
+
+A local capture tool ran the app’s player, canvas and controls with a temporary preferences profile. It saved the audio from AVAudioEngine in manual rendering mode and captured the player window and its popovers every 1,600 audio frames at 48 kHz. Automated button presses selected Messages, Sound Lathe, Paper Chorus and Visualizer only. The GIF uses excerpts from that take. The separate opening preview uses the launch renderer and sound, then plays an instrumental passage through Tesla Coil and Lava.
+
+To see the sung section in the player, open the MP3 in [Samples](Samples) alongside its matching LRC file. Choose Drift, DJ Bars, Neon and Ferrofluid. Turn off Show full line.

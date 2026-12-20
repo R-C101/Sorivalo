@@ -1,4 +1,4 @@
-Sorivalo 0.9.6 for Mac
+Sorivalo 0.9.7 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
@@ -11,7 +11,7 @@ Use File → Add Music Folder (Command-D) to choose one or more folders. Your li
 
 For one-time playback, drop audio files onto the player or press Command-L. Opening files starts playback and replaces the queue. Choose several files together to play them in order. The list button shows the queue. Drag the timeline to seek. Sorivalo does not pause other apps when you open a file.
 
-Try Samples/First Light.mp3 with its matching LRC file in the same folder. This 12-second instrumental has a timed visual poem. The words are written for the demo. It contains no vocals.
+To play the song from the video, open House Of The Rising Sun.mp3 in Samples. Keep the matching .lrc file beside it so the words follow the singer. This short excerpt is from HoliznaCC0’s CC0 recording. First Light is a separate instrumental with a visual poem.
 
 Sorivalo reads embedded artwork, or cover.jpg, cover.png or folder.jpg in the same folder. Sorivalo looks for lyric files with the same name and checks the song’s tags. LRC marks the start of lines and sometimes words. TTML can also mark the end of each word. Without timed lyrics, the visualizer takes over. Change that in Settings → Lyrics. Plain lyrics are available as a transcript. Online lookup for local files is off by default. Enable it in Settings → Lyrics if desired. No audio capture permission is needed. The queue is forgotten on quit.
 

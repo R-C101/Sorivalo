@@ -4,9 +4,11 @@ A free music visualizer for Mac. Watch lyrics move with the song, light up the e
 
 Works with **Apple Music**, **Spotify** and **your own music files**.
 
-[![Sorivalo showing moving lyrics, chat bubbles, folded paper and a spinning glass sculpture](Review/Previews/Sorivalo.gif)](Review/Previews/Sorivalo.mp4)
+[![Sorivalo playing House of the Rising Sun with moving lyrics, chat bubbles, folded paper and a spinning glass sculpture](Review/Previews/Sorivalo.gif)](Review/Previews/Sorivalo.mp4)
 
 [Watch the 26-second demo with sound](Review/Previews/Sorivalo.mp4) · [See all styles](Styles.png)
+
+The demo plays [House of the Rising Sun by HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/house-of-the-rising-sun/house-of-the-rising-sun/). A short clip and its timed lyrics are included in **Samples**.
 
 ## Get started
 
