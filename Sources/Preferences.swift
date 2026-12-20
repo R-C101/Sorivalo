@@ -119,6 +119,13 @@ final class Preferences: ObservableObject {
         set { defaults.set(newValue, forKey: "setupComplete") }
     }
 
+    // Only the listener's choice survives quit. A fresh tap must still
+    // succeed before the UI indicates that system audio is active.
+    var rememberSystemBeats: Bool {
+        get { defaults.bool(forKey: "rememberSystemBeats") }
+        set { defaults.set(newValue, forKey: "rememberSystemBeats") }
+    }
+
     // Authorization may change outside the app. Never persist a permission guess.
     @Published private var blockedPlayers = Set<PlaybackSource>()
     func setBlocked(_ blocked: Bool, for source: PlaybackSource) {

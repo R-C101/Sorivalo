@@ -186,7 +186,7 @@ struct OnboardingView: View {
                 choice(
                     option == .local ? "Local library" : option.rawValue, selected: source == option,
                     action: {
-                        if source != option { beats = false }
+                        if source != option { beats = option.isExternal && p.rememberSystemBeats }
                         source = option
                     }
                 ) {
@@ -205,7 +205,7 @@ struct OnboardingView: View {
             Toggle("Use system beats (optional)", isOn: $beats)
                 .toggleStyle(.switch).controlSize(.small).font(.system(size: 14, weight: .medium))
             note(
-                "Allow system audio capture to follow beats from all apps. Otherwise, lights follow lyrics. Audio stays on your Mac and Rimlight never uses your microphone."
+                "Follow beats from all Mac audio. Rimlight remembers this choice and stops listening when you quit. Audio stays on your Mac. No microphone is used."
             )
             .padding(.top, 6)
         case .local:

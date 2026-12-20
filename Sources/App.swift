@@ -159,6 +159,9 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     // that same player after granting access needs a restart.
                     let resumePolling = source == self.defaults.source && self.defaults.transportBlocked
                     if source.isExternal { self.defaults.setBlocked(false, for: source) }
+                    // Apply an explicit opt-out before switching players so
+                    // activation never briefly restores a previous choice.
+                    if source.isExternal && !beats { self.session.setSystemBeats(false) }
                     self.defaults.setupComplete = true
                     self.defaults.source = source
                     self.titleScreen?.dismiss()
@@ -171,8 +174,8 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         if resumePolling { self.session.reload() }
                         if source == .local { self.showLibrary() } else { self.showWindow() }
                     }
-                    if source.isExternal && self.defaults.audio != beats {
-                        self.session.toggleAudio(retry: true)
+                    if source.isExternal && beats {
+                        self.session.setSystemBeats(true, retry: true)
                     }
                 }))
         hosting.safeAreaRegions = []
@@ -224,7 +227,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func run(_ command: Command) {
         switch command {
         case .setup: showSetup(firstLaunch: false)
-        case .retryAudio: session.toggleAudio(retry: true)
+        case .retryAudio: session.setSystemBeats(true, retry: true)
         case .retryMusic:
             let source = defaults.source
             guard source.isExternal else { return }

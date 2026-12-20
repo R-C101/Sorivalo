@@ -6,7 +6,7 @@ import Cocoa
 final class ListeningSession {
     let preferences: Preferences
     private let music = Music()
-    private let tap = OutputTap()
+    private let tap: any SystemAudioInput
     private var audioGeneration = 0
     private var lastSignalTime = 0.0
     private var dropWindow = DropWindow()
@@ -38,7 +38,8 @@ final class ListeningSession {
     var onSleeve: ((Sleeve?) -> Void)?
     var onError: ((String, String) -> Void)?
 
-    init(_ preferences: Preferences) {
+    init(_ preferences: Preferences, tap: any SystemAudioInput = OutputTap()) {
+        self.tap = tap
         self.preferences = preferences
         player.onEnded = { [weak self] in
             guard let self, self.preferences.source == .local else { return }
@@ -107,6 +108,9 @@ final class ListeningSession {
             }
         }
         updatePresentation()
+        if newSource && p.source.isExternal && p.rememberSystemBeats {
+            setSystemBeats(true)
+        }
         state.brightness = p.brightness
         state.resolution = p.resolution
         state.lightweight = p.lightweight
@@ -388,19 +392,25 @@ final class ListeningSession {
         preferences.connecting = false
     }
 
-    func toggleAudio(retry: Bool = false) {
-        if retry { preferences.audioBlocked = false }
-        guard preferences.canStartBeats || preferences.audio else { return }
-        if preferences.audio {
+    func toggleAudio() {
+        setSystemBeats(!preferences.audio && !preferences.connecting)
+    }
+
+    func setSystemBeats(_ enabled: Bool, retry: Bool = false) {
+        if !enabled {
+            preferences.rememberSystemBeats = false
             stopAudio()
             return
         }
+        if retry { preferences.audioBlocked = false }
+        guard preferences.canStartBeats, !preferences.audio else { return }
         preferences.connecting = true
         let request = audioGeneration
         tap.start { [weak self] error in
             guard let self, self.audioGeneration == request else { return }
             self.preferences.connecting = false
             if let error {
+                self.preferences.rememberSystemBeats = false
                 self.preferences.audioBlocked = (error as? OutputTap.Failure)?.isPermissionError == true
                 self.onError?(
                     "Couldn’t start system audio",
@@ -410,6 +420,7 @@ final class ListeningSession {
             }
             self.lastSignalTime = self.now
             self.dropWindow = DropWindow()
+            self.preferences.rememberSystemBeats = true
             self.preferences.audio = true
             self.configureAnalyzer()
         }
@@ -432,7 +443,7 @@ final class ListeningSession {
         state.offset = p.offset - (p.source == .preview ? 0 : p.delay)
         let sample = local ? player.reading : (p.audio ? tap.reading : OutputTap.Reading())
         if p.audio && dropWindow.overloaded(sample.drops, at: t) {
-            stopAudio()
+            setSystemBeats(false)
             onError?(
                 "Switched to lyric lighting",
                 "Audio analysis fell behind. Rimlight stopped capturing system audio to reduce load.")

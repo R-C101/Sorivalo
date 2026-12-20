@@ -3,7 +3,15 @@ import Foundation
 import QuartzCore
 import os
 
-final class OutputTap: @unchecked Sendable {
+protocol SystemAudioInput: AnyObject {
+    var spectrumEnabled: Bool { get set }
+    var reading: OutputTap.Reading { get }
+    func setSensitivity(_ value: Double)
+    func start(completion: @escaping @MainActor (Error?) -> Void)
+    func stop()
+}
+
+final class OutputTap: SystemAudioInput, @unchecked Sendable {
     struct Reading {
         var rhythm = Rhythm()
         var signal = -100.0

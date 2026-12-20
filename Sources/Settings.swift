@@ -277,7 +277,7 @@ private struct SettingsView: View {
                 p.source == .local
                     ? "Local files drive the visuals directly. System audio capture is off."
                     : p.source.isExternal
-                        ? "Uses system audio permission to hear all Mac output for beat detection. No microphone or audio files are recorded. Off uses lyric timing. Capture starts off each launch."
+                        ? "Analyzes all Mac audio while Rimlight runs. Audio stays in memory. No microphone is used. This setting is remembered for Apple Music and Spotify. Turn it off to follow lyric timing."
                         : "Choose Apple Music or Spotify in General to use system beats. Preview uses a simulated rhythm."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

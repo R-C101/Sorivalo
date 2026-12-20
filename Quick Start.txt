@@ -1,4 +1,4 @@
-Rimlight 0.9.2 for Mac
+Rimlight 0.9.3 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
@@ -51,6 +51,6 @@ Press Command-comma or click the gear. Changes apply immediately.
 
 Privacy
 Rimlight keeps your settings and chosen library folders on this Mac. It keeps no downloaded cover or lyrics collection.
-For Apple Music, Spotify and optional online lookup for local files, the app sends title, artist, album and duration to LRCLIB to find lyrics. Spotify covers load from Spotify’s image servers. Optional AMLL lookup also sends title and primary artist to api.amll.dev. System beats analyzes all Mac output in memory, including other apps. Audio is never saved or uploaded. No microphone is used. System beats starts off after relaunch. Permissions are under System Settings → Privacy & Security → Automation and Screen & System Audio Recording.
+For Apple Music, Spotify and optional online lookup for local files, the app sends title, artist, album and duration to LRCLIB to find lyrics. Spotify covers load from Spotify’s image servers. Optional AMLL lookup also sends title and primary artist to api.amll.dev. System beats analyzes all Mac output in memory, including other apps. Audio is never saved or uploaded. No microphone is used. Quitting stops analysis. After you enable System Beats, Rimlight remembers your choice for Apple Music and Spotify. Turn it off with the waveform button or in Settings → Audio. Permissions are under System Settings → Privacy & Security → Automation and Screen & System Audio Recording.
 
 This free development build has a local signature. It has not been notarized by Apple. macOS can block downloaded copies. Use only trusted software.

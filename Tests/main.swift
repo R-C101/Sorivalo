@@ -112,6 +112,7 @@ runResolutionTests()
 
 testStyles()
 testPermissions()
+testRememberedBeats()
 try testLaunchCue()
 testProjectLinks()
 try await testDownloads()
