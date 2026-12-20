@@ -1,8 +1,10 @@
-Sorivalo 1.0 for Mac
+Sorivalo 1.0.1 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
-Open Sorivalo.app. Click the opening title to skip it. Choose Title and sound, Title only or Off under Settings → General → On launch. Opening a song in Finder skips the intro. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
+Drag Sorivalo onto the Applications folder, then open it from Applications. Sorivalo is free and open source under the MIT license. No Sorivalo login is required. Your own files play fully offline by default.
+
+Click the opening title to skip it. Choose Title and sound, Title only or Off under Settings → General → On launch. Opening a song in Finder skips the intro. The default styles are Ferrofluid, Words and Coastline. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
 
 Apple Music and Spotify each need Automation permission to read the song and control playback. Sorivalo remembers denied access separately for each player. To restore access, enable the player under Sorivalo in Privacy & Security → Automation and return to Sorivalo. If needed, retry in Settings → General. Live system beats need a separate permission to analyze Mac audio. With that feature off, lighting follows lyric cues. The local player and silent preview need neither permission.
 

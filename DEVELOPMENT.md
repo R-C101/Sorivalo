@@ -69,3 +69,14 @@ The video uses the local player with [HoliznaCC0’s recording of House of the R
 A local capture tool ran the app’s player, canvas and controls with a temporary preferences profile. It saved the audio from AVAudioEngine in manual rendering mode and captured the player window and its popovers every 1,600 audio frames at 48 kHz. Automated button presses selected Messages, Sound Lathe, Paper Chorus and Visualizer only. The GIF uses excerpts from that take. The separate opening preview uses the launch renderer and sound, then plays an instrumental passage through Tesla Coil and Lava.
 
 To see the sung section in the player, open the MP3 in [Samples](Samples) alongside its matching LRC file. Choose Drift, DJ Bars, Neon and Ferrofluid. Turn off Show full line.
+
+
+## Publishing a release
+
+Group related changes into a single release. Update the version and build number in Info.plist and the version in Quick Start.txt. Run the extended tests, build the universal app, then run `./make-dmg.sh`. Mount the resulting image read-only and check the installation layout, Applications link and app signature.
+
+Push the tested commits to main. Publish a GitHub release tagged with the version, such as `v1.0.1`, at that commit. Include short user-facing notes covering the whole batch and attach `Sorivalo-macOS.dmg`. Keep that filename stable for the README download link. Fetch the published DMG using that link and compare its SHA-256 digest with the local build.
+
+### Finder layout
+
+The installer uses [Background.swift](Installer/Background.swift) for a standard and Retina background. Finder positions the actual app, Applications link, sample folder and guide using the checked-in FinderLayout template. To change their positions, edit [layout.py](Installer/layout.py) and regenerate the template with `uv run --with ds-store==1.3.4 --with mac-alias==2.2.4 python Installer/layout.py`. Normal builds use the template directly.
