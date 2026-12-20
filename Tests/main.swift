@@ -70,7 +70,9 @@ expect(hits(80, pulses: false) == 1, "steady bass fires only on attack")
 expect(hits(4000, pulses: true) == 0, "treble stays out of the bass lane")
 expect(hits(0, pulses: false) == 0, "silence")
 if CommandLine.arguments.contains("--scripts") {
-    for script in [Music.query, Music.cover] {
+    for script in [Music.query, Music.cover, Music.accessCheck]
+        + Music.Action.allCases.map({ NSAppleScript(source: $0.source) })
+    {
         var problem: NSDictionary?
         let ok = script?.compileAndReturnError(&problem) == true
         expect(ok, "AppleScript compilation \(problem?.description ?? "")")
@@ -108,6 +110,7 @@ runPresentationTests()
 runResolutionTests()
 
 testStyles()
+testPermissions()
 if CommandLine.arguments.contains("--metal") { try testMetal() }
 runQueueTests()
 try await testLibrary()

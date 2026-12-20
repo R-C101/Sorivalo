@@ -8,6 +8,8 @@ final class ListeningSession {
     private let music = Music()
     private let tap = OutputTap()
     private var audioGeneration = 0
+    private var lastSignalTime = 0.0
+    private var dropWindow = DropWindow()
     private var transportTask: Task<Void, Never>?
     private var transportRevision = 0
     private var sourceRevision = 0
@@ -152,6 +154,20 @@ final class ListeningSession {
         if !original.cues.isEmpty || !original.plain.isEmpty { display(Score()) }
     }
 
+    func checkMusicAccess() async throws {
+        let workspace = NSWorkspace.shared
+        let identifier = "com.apple.Music"
+        if NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty {
+            guard let url = workspace.urlForApplication(withBundleIdentifier: identifier) else {
+                throw Music.Failure.idle
+            }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            _ = try await workspace.openApplication(at: url, configuration: config)
+        }
+        try await music.checkAutomation()
+    }
+
     func reload() {
         if preferences.source == .local {
             localOverride = false
@@ -176,17 +192,21 @@ final class ListeningSession {
                 do {
                     let snapshot = try await self.music.read()
                     guard !Task.isCancelled else { return }
+                    if self.preferences.musicBlocked { self.preferences.musicBlocked = false }
                     self.receive(snapshot)
                     self.failures = 0
                 } catch {
                     guard !Task.isCancelled else { return }
                     self.failures += 1
                     interval = 1.25
+                    if case Music.Failure.permission = error {
+                        self.preferences.musicBlocked = true
+                        self.stopAudio()
+                        self.waiting("Allow Music in Automation settings")
+                        return
+                    }
                     if self.current == nil || self.failures >= 3 {
                         switch error {
-                        case Music.Failure.permission:
-                            self.waiting("Allow Music in Automation settings")
-                            interval = 4
                         case Music.Failure.idle: self.waiting("Play a song in Music")
                         case Music.Failure.unavailable(let code, let reason):
                             self.waiting(String(reason.prefix(72)))
@@ -298,6 +318,7 @@ final class ListeningSession {
     }
 
     func transport(_ direction: Int) {
+        guard !preferences.transportBlocked else { return }
         if preferences.source == .local {
             fileTransport(direction)
             return
@@ -361,11 +382,13 @@ final class ListeningSession {
         audioGeneration += 1
         tap.stop()
         preferences.audio = false
+        preferences.missingSignal = false
         preferences.connecting = false
     }
 
-    func toggleAudio() {
-        guard preferences.source == .apple, !preferences.connecting else { return }
+    func toggleAudio(retry: Bool = false) {
+        if retry { preferences.audioBlocked = false }
+        guard preferences.canStartBeats || preferences.audio else { return }
         if preferences.audio {
             stopAudio()
             return
@@ -376,12 +399,15 @@ final class ListeningSession {
             guard let self, self.audioGeneration == request else { return }
             self.preferences.connecting = false
             if let error {
+                self.preferences.audioBlocked = (error as? OutputTap.Failure)?.isPermissionError == true
                 self.onError?(
                     "Couldn’t start system audio",
                     "Check Privacy & Security → Screen & System Audio Recording and your selected sound output. (\(error))"
                 )
                 return
             }
+            self.lastSignalTime = self.now
+            self.dropWindow = DropWindow()
             self.preferences.audio = true
             self.configureAnalyzer()
         }
@@ -399,13 +425,18 @@ final class ListeningSession {
         let playing = local ? player.playing : clock.playing
         state.offset = p.offset - (p.source == .preview ? 0 : p.delay)
         let sample = local ? player.reading : (p.audio ? tap.reading : OutputTap.Reading())
-        if sample.drops > 12 && p.audio {
+        if p.audio && dropWindow.overloaded(sample.drops, at: t) {
             stopAudio()
             onError?(
                 "Switched to lyric lighting",
                 "Audio analysis fell behind. Rimlight stopped capturing system audio to reduce load.")
         }
         let signal = (local || p.audio) && t - sample.signal < 0.5
+        if p.audio {
+            if !playing || signal { lastSignalTime = t }
+            let silent = t - lastSignalTime > 6
+            if p.missingSignal != silent { p.missingSignal = silent }
+        }
         let tuning = Reactivity(p.sensitivity)
         let response: Double
         if !playing {
@@ -535,8 +566,10 @@ extension ListeningSession {
             self.localReady = true
             self.localHasCover = metadata.sleeve != nil
             self.onSleeve?(metadata.sleeve)
-            self.updatePresentation()
-            guard !self.localOverride else { return }
+            if self.localOverride {
+                self.updatePresentation()
+                return
+            }
             self.showLocalLyrics(metadata.lyrics)
             if self.onlineLocal && metadata.lyrics.cues.isEmpty && !metadata.track.artist.isEmpty {
                 self.fetch(metadata.track)

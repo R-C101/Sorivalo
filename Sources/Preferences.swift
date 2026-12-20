@@ -109,6 +109,17 @@ final class Preferences: ObservableObject {
     @Published var onlineLocal: Bool { didSet { save(onlineLocal, "onlineLocal") } }
     @Published var reduceMotion: Bool { didSet { save(reduceMotion, "reduceMotion") } }
     @Published var offset: Double = 0
+    var setupComplete: Bool {
+        get { defaults.bool(forKey: "setupComplete") }
+        set { defaults.set(newValue, forKey: "setupComplete") }
+    }
+
+    // Authorization may change outside the app. Never persist a permission guess.
+    @Published var musicBlocked = false
+    @Published var audioBlocked = false
+    @Published var missingSignal = false
+    var transportBlocked: Bool { source == .apple && musicBlocked }
+    var canStartBeats: Bool { source == .apple && !connecting && !musicBlocked && !audioBlocked }
     @Published var audio = false
     @Published var connecting = false
     @Published var resolution: RenderResolution { didSet { save(resolution.rawValue, "resolution") } }

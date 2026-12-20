@@ -40,7 +40,12 @@ final class OutputTap: @unchecked Sendable {
 
     func stop() { deviceQueue.async { [self] in disconnect() } }
 
-    struct Failure: Error { let code: OSStatus }
+    struct Failure: Error {
+        let code: OSStatus
+        var isPermissionError: Bool {
+            code == kAudioDevicePermissionsError || code == OSStatus(EPERM) || code == OSStatus(EACCES)
+        }
+    }
     private func check(_ code: OSStatus) throws {
         if code != noErr { throw Failure(code: code) }
     }
@@ -166,4 +171,21 @@ final class OutputTap: @unchecked Sendable {
         worker.withLock { $0 = nil }
     }
     deinit { disconnect() }
+}
+
+/// The HAL reports a cumulative counter. Only a burst of drops should stop
+/// capture, never isolated scheduling blips over a long listening session.
+struct DropWindow {
+    private var previous: UInt32 = 0
+    private var recent = [Double]()
+    mutating func overloaded(_ count: UInt32, at time: Double) -> Bool {
+        guard count != previous else { return false }
+        defer { previous = count }
+        if count < previous { recent.removeAll(keepingCapacity: true) }
+        let added = Int(count < previous ? count : count - previous)
+        while let first = recent.first, time - first > 2 { recent.removeFirst() }
+        guard recent.count + added <= 12 else { return true }
+        recent.append(contentsOf: repeatElement(time, count: added))
+        return false
+    }
 }

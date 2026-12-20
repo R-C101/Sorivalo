@@ -21,6 +21,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let settings = SettingsWindow()
     private lazy var library = MusicLibrary()
     private var libraryWindow: NSWindow?
+    private var setupWindow: NSWindow?
     private var transcript: NSPanel?
     private var monitor: Any?
     private var pendingFiles = [URL]()
@@ -60,7 +61,6 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Rimlight")
         icon.button?.toolTip = "Rimlight"
-        commands.install(icon)
         footer = NSHostingView(rootView: ControlBar(p: defaults) { [weak self] in self?.run($0) })
         footer.translatesAutoresizingMaskIntoConstraints = false
         canvas.addSubview(footer)
@@ -93,7 +93,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             alert.beginSheetModal(for: NSApp.keyWindow ?? self.window)
         }
         defaults.changed = { [weak self] in
-            guard let self else { return }
+            guard let self, self.setupWindow == nil else { return }
             self.lastMove = self.now
             var art = self.canvas.stage.sleeve
             if self.defaults.colors != art.scheme || art.custom.id != self.defaults.customColors.palette.id {
@@ -108,29 +108,113 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(motionChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        session.apply()
+        if !defaults.setupComplete && pendingFiles.isEmpty {
+            let main = NSMenu()
+            let menu = NSMenu(title: "Rimlight")
+            main.addItem(withTitle: "Rimlight", action: nil, keyEquivalent: "").submenu = menu
+            menu.addItem(
+                withTitle: "Quit Rimlight", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            NSApp.mainMenu = main
+            showSetup(firstLaunch: true)
+        } else {
+            startListening()
+        }
+    }
+
+    private func showSetup(firstLaunch: Bool) {
+        if let setupWindow {
+            setupWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        settings.hide()
+        let setup = NSWindow(
+            contentRect: NSRect(origin: .zero, size: OnboardingView.size),
+            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        setup.isReleasedWhenClosed = false
+        setup.titlebarAppearsTransparent = true
+        setup.titleVisibility = .hidden
+        setup.isMovableByWindowBackground = true
+        setup.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        setup.title = "Welcome to Rimlight"
+        let hosting = NSHostingView(
+            rootView: SetupFlow(
+                p: defaults,
+                checkMusic: { [session] in try await session.checkMusicAccess() },
+                finish: { [weak self] source, beats in
+                    guard let self else { return }
+                    self.defaults.setupComplete = true
+                    self.defaults.source = source
+                    self.setupWindow?.orderOut(nil)
+                    self.setupWindow = nil
+                    if firstLaunch {
+                        self.startListening()
+                    } else {
+                        self.defaults.changed?()
+                        if source == .local { self.showLibrary() } else { self.showWindow() }
+                    }
+                    if source == .apple && self.defaults.audio != beats {
+                        self.session.toggleAudio(retry: true)
+                    }
+                }))
+        hosting.safeAreaRegions = []
+        setup.contentView = hosting
+        setupWindow = setup
+        setup.center()
+        setup.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func startListening() {
+        commands.install(icon)
         if !pendingFiles.isEmpty {
+            // Establish the local source before starting playback, even when
+            // Local was already the saved choice on a cold Finder launch.
+            defaults.source = .local
             session.openFiles(pendingFiles)
             pendingFiles.removeAll()
         }
-        if defaults.startup == .overlay {
+        session.apply()
+        if defaults.source == .local && defaults.queue.current == nil {
+            showWindow()
+            showLibrary()
+        } else if defaults.startup == .overlay {
             showOverlay()
         } else {
             showWindow()
             if defaults.startup == .fullScreen { window.toggleFullScreen(nil) }
-            if defaults.startup == .window && defaults.source == .local && defaults.queue.current == nil {
-                showLibrary()
-            }
         }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if window == nil { pendingFiles.append(contentsOf: urls) } else { session.openFiles(urls) }
+        if window == nil {
+            pendingFiles.append(contentsOf: urls)
+        } else if setupWindow != nil && !defaults.setupComplete {
+            setupWindow?.orderOut(nil)
+            setupWindow = nil
+            pendingFiles = urls
+            startListening()
+        } else {
+            session.openFiles(urls)
+        }
     }
 
     @objc private func motionChanged() { session.updateMotion() }
     func run(_ command: Command) {
         switch command {
+        case .setup: showSetup(firstLaunch: false)
+        case .retryAudio: session.toggleAudio(retry: true)
+        case .retryMusic:
+            Task {
+                do {
+                    try await session.checkMusicAccess()
+                    defaults.musicBlocked = false
+                    if defaults.source == .apple { session.reload() }
+                } catch {
+                    session.onError?(
+                        "Music access is unavailable",
+                        "Open Music and check Rimlight in Privacy & Security → Automation.")
+                }
+            }
         case .visualSettings: settings.show(defaults, visuals: true) { [weak self] in self?.run($0) }
         case .settings: settings.show(defaults) { [weak self] in self?.run($0) }
         case .fullVisualizer:
@@ -188,6 +272,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showLibrary() {
+        settings.hide()
         if libraryWindow == nil {
             let browser = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 690, height: 530),
@@ -263,7 +348,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWindow()
+        if let setupWindow { setupWindow.makeKeyAndOrderFront(nil) } else { showWindow() }
         return true
     }
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }

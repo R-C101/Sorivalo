@@ -23,7 +23,7 @@ struct ColorEditor: View {
                             ColorPicker(labels[i], selection: binding(i), supportsOpacity: false)
                                 .labelsHidden()
                             TextField("Hex", text: $fields[i])
-                                .textFieldStyle(.roundedBorder).monospaced()
+                                .textFieldStyle(.roundedBorder).labelsHidden().monospaced()
                                 .accessibilityLabel(labels[i] + " color hex code")
                         }
                     }

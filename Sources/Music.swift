@@ -61,6 +61,20 @@ actor Music {
         }
     }
 
+    private static let accessSource = """
+        tell application "Music"
+            with timeout of 5 seconds
+                return player state
+            end timeout
+        end tell
+        """
+
+    static var accessCheck: NSAppleScript? { NSAppleScript(source: accessSource) }
+
+    func checkAutomation() throws {
+        _ = try execute(Self.accessSource)
+    }
+
     func read() throws -> Snapshot {
         let result = try execute(Self.querySource)
         return try Self.snapshot(from: result, at: CACurrentMediaTime())

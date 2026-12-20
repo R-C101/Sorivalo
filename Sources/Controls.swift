@@ -4,6 +4,7 @@ import SwiftUI
 enum Command {
     case settings, overlay, fullscreen, fullVisualizer, importFile, reload, audio, transcript
     case transport(Int)
+    case setup, retryAudio, retryMusic
     case visualSettings, library, addFolders, openAudio
     case file(Int)
     case seek(Double)
@@ -99,7 +100,7 @@ struct ControlBar: View {
                     icon(
                         "forward.fill", p.source != .preview ? "Next track" : "Forward 3 seconds", .transport(1)
                     )
-                }
+                }.disabled(p.transportBlocked)
                 Divider().frame(height: 19)
                 HStack(spacing: 4) {
                     option(.type, "textformat")
@@ -122,7 +123,10 @@ struct ControlBar: View {
                             .foregroundStyle(p.audio ? SwiftUI.Color.green : SwiftUI.Color.primary)
                             .frame(width: 24, height: 30)
                     }
-                    .disabled(p.source != .apple || p.connecting).help("Analyze system audio for beat lighting")
+                    .disabled(!p.canStartBeats && !p.audio).help(
+                        p.audioBlocked || p.transportBlocked
+                            ? "Check permissions in Settings → Audio" : "Analyze system audio for beat lighting"
+                    )
                     .accessibilityLabel(p.audio ? "Disable system beats" : "Enable system beats")
                 }
                 icon("gearshape", "Settings…", .settings)
@@ -260,7 +264,7 @@ private struct Studio: View {
                     Button("Import timed lyrics…") { action(.importFile) }
                     Button("Reload lyrics") { action(.reload) }
                     if !p.transcript.isEmpty { Button("Transcript") { action(.transcript) } }
-                }.disabled(p.source == .preview)
+                }.disabled(p.source == .preview || p.transportBlocked)
             }
         }.frame(width: 430, alignment: .leading).padding(18)
     }

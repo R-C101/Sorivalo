@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class Commands: NSObject, NSMenuDelegate {
+final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private let p: Preferences
     private unowned let owner: Rimlight
     private let session: ListeningSession
@@ -32,7 +32,13 @@ final class Commands: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         for i in menu.items {
             if let check = checks[i] { i.state = check() ? .on : .off }
-            if i.title == "System Beats" { i.isEnabled = p.source == .apple && !p.connecting }
+        }
+    }
+    @objc func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.title {
+        case "System Beats": return p.canStartBeats || p.audio
+        case "Previous", "Play / Pause", "Next": return !p.transportBlocked
+        default: return true
         }
     }
     private func playback(_ menu: NSMenu) {

@@ -7,6 +7,7 @@ final class SettingsWindow {
     private var window: NSWindow?
 
     private let selection = SettingsSelection()
+    func hide() { window?.orderOut(nil) }
 
     func show(_ preferences: Preferences, visuals: Bool = false, action: @escaping (Command) -> Void) {
         if visuals { selection.tab = .visuals }
@@ -98,6 +99,7 @@ private struct SettingsView: View {
             Picker("Source", selection: $p.source) {
                 ForEach(PlaybackSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
+            if p.transportBlocked { musicPermission }
             HStack {
                 Button("Music library…") { action(.library) }
                 Button("Add music folder…") { action(.addFolders) }
@@ -123,6 +125,18 @@ private struct SettingsView: View {
                 "Change lyric, light and 3D styles directly in the player. In desktop mode use the waveform menu to return to the listening window."
             )
             .foregroundStyle(.secondary)
+            Button("Run welcome setup again…") { action(.setup) }
+        }
+    }
+
+    @ViewBuilder private var musicPermission: some View {
+        Label("Apple Music controls are disabled", systemImage: "lock.fill")
+        hint(
+            "Allow Music under Rimlight in Privacy & Security → Automation to follow the current track and control playback. Local music and Preview work without it."
+        )
+        HStack {
+            PrivacyButton(audio: false)
+            Button("Retry Music access") { action(.retryMusic) }
         }
     }
 
@@ -191,7 +205,7 @@ private struct SettingsView: View {
             HStack {
                 Button("Import timed lyrics…") { action(.importFile) }
                 Button("Reload lyrics") { action(.reload) }
-            }.disabled(p.source == .preview)
+            }.disabled(p.source == .preview || p.transportBlocked)
             hint(
                 "LRC is a text file that marks when each line starts. Some also mark words. TTML can include start and end times for each word so the highlight follows held notes."
             )
@@ -214,12 +228,25 @@ private struct SettingsView: View {
                 p.connecting ? "Connecting to system audio…" : "Use system beats",
                 isOn: Binding(get: { p.audio }, set: { _ in action(.audio) })
             )
-            .disabled(p.source != .apple || p.connecting)
+            .disabled(!p.canStartBeats && !p.audio)
+            if p.transportBlocked {
+                musicPermission
+            } else if p.source == .apple && (p.audioBlocked || p.missingSignal) {
+                hint(
+                    p.audioBlocked
+                        ? "System beats is disabled because macOS denied audio access. Allow Rimlight in Privacy & Security → Screen & System Audio Recording, then retry. Lyric timing still works."
+                        : "No sound detected. A quiet track, protected audio or missing system audio access can cause this. Check Screen & System Audio Recording if music is playing."
+                )
+                HStack {
+                    PrivacyButton(audio: true)
+                    if p.audioBlocked { Button("Retry system beats") { action(.retryAudio) } }
+                }
+            }
             Text(
                 p.source == .local
                     ? "Local files drive the visuals directly. System audio capture is off."
                     : p.source == .apple
-                        ? "Analyzes all Mac audio locally. Off uses lyric cues. Capture starts off each time you launch Rimlight."
+                        ? "Uses system audio permission to hear all Mac output for beat detection. No microphone or audio files are recorded. Off uses lyric timing. Capture starts off each launch."
                         : "Switch to Apple Music in General to use system beats. Preview uses a simulated rhythm."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
