@@ -103,20 +103,27 @@ final class OrbView: NSView, MTKViewDelegate {
     override var isOpaque: Bool { false }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    /// Retain the compiled pipeline, but drop the old software frame and
+    /// Metal's size-dependent attachments until the visual is shown again.
+    func suspend() {
+        guard input != nil else { return }
+        isHidden = true
+        input = nil
+        fallback = nil
+        history = LatheHistory()
+        metal?.releaseDrawables()
+    }
+
     func update(_ frame: Frame, sleeve: Sleeve) {
         guard frame.orb != .off else {
-            if !isHidden {
-                isHidden = true
-                input = nil
-                fallback = nil
-            }
+            suspend()
             return
         }
-        if resolution != frame.resolution {
+        if isHidden || resolution != frame.resolution {
             resolution = frame.resolution
+            isHidden = false
             needsLayout = true
         }
-        if isHidden { isHidden = false }
         let now = CACurrentMediaTime()
         let dt = min(1, max(0, now - lastUpdate))
         lastUpdate = now
@@ -199,7 +206,7 @@ final class OrbView: NSView, MTKViewDelegate {
 
     override func layout() {
         super.layout()
-        guard let metal, !bounds.isEmpty else { return }
+        guard let metal, input != nil, !bounds.isEmpty else { return }
         let side = min(bounds.width, bounds.height)
         metal.frame = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
         let pixels = resolution.orbPixels(side: side, backing: window?.backingScaleFactor ?? 1)

@@ -17,6 +17,12 @@ private final class PaintLayer: CALayer {
         contents = texture
     }
 
+    func hide(_ hidden: Bool) {
+        guard isHidden != hidden else { return }
+        isHidden = hidden
+        if hidden { setTexture(nil) }
+    }
+
     override func draw(in context: CGContext) {
         guard let painter else { return }
         context.saveGState()
@@ -65,7 +71,6 @@ final class Canvas: NSView {
     }
 
     let stage = Stage()
-    var frameState = Frame() { didSet { updateLayersForPlayback() } }
     var overlay = false { didSet { needsLayout = true } }
     var controls = true { didSet { needsLayout = true } }
 
@@ -73,7 +78,7 @@ final class Canvas: NSView {
     // sibling controls, including their accessibility and focus rings.
     private let surface = LayerHost()
     private let typography = LayerHost()
-    private weak var orb: NSView?
+    private let orb = OrbView(frame: .zero)
     private let backdrop = PaintLayer()
     private let lighting = PaintLayer()
     private var strips: [(layer: PaintLayer, rect: CGRect)] = []
@@ -101,6 +106,7 @@ final class Canvas: NSView {
             host.wantsLayer = true
             addSubview(host)
         }
+        addSubview(orb, positioned: .below, relativeTo: typography)
         // Blend halo sprites directly. Group opacity would allocate a separate
         // full-window render pass whenever brightness is below 100%.
         lighting.allowsGroupOpacity = false
@@ -109,13 +115,24 @@ final class Canvas: NSView {
         for layer in [album, progress, clock, lyric, header] { typography.layer?.addSublayer(layer) }
     }
 
-    func installOrb(_ view: NSView) {
-        orb?.removeFromSuperview()
-        view.isHidden = true
-        addSubview(view, positioned: .below, relativeTo: typography)
-        orb = view
+    /// The inactive window stays allocated for quick switching. Clear its
+    /// frozen frames and backing stores, keeping only the shared current sleeve.
+    func suspend() {
+        guard previousFrame != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        orb.suspend()
+        clearLights()
+        stage.rim = nil
+        for layer in [backdrop, lighting, album, clock, lyric, header] {
+            layer.removeAllAnimations()
+            layer.setTexture(nil)
+        }
+        lastCover = nil
+        previousFrame = nil
+        lastLightFrame = nil
         previousLayout = nil
-        needsLayout = true
     }
 
     var safeBottom: CGFloat {
@@ -129,7 +146,7 @@ final class Canvas: NSView {
         super.layout()
         surface.frame = bounds
         typography.frame = bounds
-        updateLayersForPlayback()
+        if let previousFrame { present(previousFrame) }
     }
 
     override func viewDidChangeBackingProperties() {
@@ -137,9 +154,8 @@ final class Canvas: NSView {
         needsLayout = true
     }
 
-    private func updateLayersForPlayback() {
+    func present(_ f: Frame) {
         guard !bounds.isEmpty, let window else { return }
-        let f = frameState
         let layout = StageLayout(bounds, frame: f, overlay: overlay, controls: controls, safeBottom: safeBottom)
         let scale = window.backingScaleFactor
         let old = previousFrame
@@ -164,34 +180,36 @@ final class Canvas: NSView {
 
         let backgroundChanged = old?.background != f.background
         if resize || coverChanged || backgroundChanged {
-            backdrop.isHidden = overlay
+            backdrop.hide(overlay)
             if !overlay {
                 if animate && (coverChanged || backgroundChanged) { backdrop.dissolve(0.32) }
                 let resolution =
                     f.background == .artwork
                     ? min(scale, CGFloat(f.resolution.coverLimit) / max(bounds.width, bounds.height))
                     : min(1, 384 / bounds.height)
-                backdrop.paint(bounds, at: resolution) { stage.backdrop($0, layout.bounds, mode: f.background) }
+                backdrop.paint(bounds, at: resolution) { [mode = f.background] in
+                    stage.backdrop($0, layout.bounds, mode: mode)
+                }
             }
         }
         if animate && artChanged { lighting.dissolve(0.32) }
         updateLighting(layout, frame: f, refresh: resize || artChanged, animate: animate, now: now)
         let orbChanged = old?.orb != f.orb
-        if let orb, resize || orbChanged || old?.lyrics != f.lyrics {
+        if f.orb != .off && (resize || orbChanged || old?.lyrics != f.lyrics) {
             let art = f.showArtwork ? layout.art : layout.visualizerFrame(controls: controls)
             if !art.isEmpty { orb.frame = art.integral }
             orb.alphaValue = (!f.showArtwork && f.lyrics != .off) ? 0.54 : 1
-            orb.isHidden = f.orb == .off
         }
+        orb.update(f, sleeve: stage.sleeve)
         if resize || artChanged || trackChanged || orbChanged {
-            if animate && (artChanged || trackChanged) { album.dissolve(0.2) }
-            album.isHidden = !f.showArtwork
+            album.hide(!f.showArtwork)
             if f.showArtwork {
+                if animate && (artChanged || trackChanged) { album.dissolve(0.2) }
                 album.paint(layout.albumBounds, at: scale) { stage.album($0, f, layout) }
             }
             progress.isHidden = layout.timeline.isEmpty
             progress.backgroundColor = stage.sleeve.hot.cgColor
-            clock.isHidden = layout.timeline.isEmpty
+            clock.hide(layout.timeline.isEmpty)
         }
         if !layout.timeline.isEmpty {
             var fill = layout.progress(at: f.position, duration: f.track.duration)
@@ -206,11 +224,11 @@ final class Canvas: NSView {
             }
         }
         if resize || old?.source != f.source || old?.status != f.status {
-            header.isHidden = layout.header.isEmpty
+            header.hide(layout.header.isEmpty)
             if !header.isHidden { header.paint(layout.header, at: scale) { _ in stage.header(f, layout) } }
         }
 
-        if old?.visualizerOnly != f.visualizerOnly { lyric.isHidden = f.visualizerOnly }
+        if old?.visualizerOnly != f.visualizerOnly { lyric.hide(f.visualizerOnly) }
         if f.visualizerOnly { return }
         let modeChanged = old?.lyrics != f.lyrics || old?.estimateWords != f.estimateWords
             || (f.lyrics.hasWordLine && old?.showWordLine != f.showWordLine)
@@ -254,6 +272,12 @@ final class Canvas: NSView {
         }
     }
 
+    private func clearLights() {
+        halos.remove()
+        for strip in strips { strip.layer.removeFromSuperlayer() }
+        strips.removeAll(keepingCapacity: true)
+    }
+
     private func updateLighting(
         _ layout: StageLayout, frame f: Frame, refresh: Bool,
         animate: Bool, now: Double
@@ -264,9 +288,8 @@ final class Canvas: NSView {
         let reset = refresh || change || f.reduced != old?.reduced || f.lightweight != old?.lightweight
         if change && animate { lighting.dissolve(0.24) }
         if reset {
-            halos.remove()
-            for strip in strips { strip.layer.removeFromSuperlayer() }
-            strips.removeAll(keepingCapacity: true)
+            clearLights()
+            if f.light != .pulse && f.light != .steady { stage.rim = nil }
             lighting.frame = bounds
             lighting.opacity = 1
             lighting.setTexture(nil)

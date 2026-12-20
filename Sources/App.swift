@@ -8,8 +8,6 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var panel: NSPanel!
     private let canvas = Canvas()
     private let dock = Canvas()
-    private let stageOrb = OrbView(frame: .zero)
-    private let overlayOrb = OrbView(frame: .zero)
     private var icon: NSStatusItem!
     private var footer: NSHostingView<ControlBar>!
     private var clock: CADisplayLink?
@@ -40,7 +38,6 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         window.center()
         window.acceptsMouseMovedEvents = true
-        canvas.installOrb(stageOrb)
         canvas.openAudio = { [weak self] in self?.session.openFiles($0) }
         canvas.registerForDraggedTypes([.fileURL])
 
@@ -56,7 +53,6 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         dock.overlay = true
         panel.contentView = dock
-        dock.installOrb(overlayOrb)
 
         icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Rimlight")
@@ -372,6 +368,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func attachClock(to view: Canvas) {
         clock?.invalidate()
+        (view === dock ? canvas : dock).suspend()
         let link = view.displayLink(target: self, selector: #selector(tick))
 
         link.add(to: .main, forMode: .common)
@@ -402,11 +399,13 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if overlay {
             let hidden = defaults.hidePaused && !defaults.playing
-            if dock.isHidden != hidden { dock.isHidden = hidden }
+            if dock.isHidden != hidden {
+                dock.isHidden = hidden
+                if hidden { dock.suspend() }
+            }
             if hidden { return }
         }
-        view.frameState = f
-        if f.orb != .off { (overlay ? overlayOrb : stageOrb).update(f, sleeve: view.stage.sleeve) }
+        view.present(f)
     }
 }
 
