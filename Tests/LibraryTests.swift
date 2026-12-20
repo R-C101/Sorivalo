@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 func testLibrary() async throws {
-    let id = "RimlightLibrary-" + UUID().uuidString
+    let id = "SorivaloLibrary-" + UUID().uuidString
     let defaults = UserDefaults(suiteName: id)!
     let manager = FileManager.default
     let root = manager.temporaryDirectory.appending(component: id, directoryHint: .isDirectory)

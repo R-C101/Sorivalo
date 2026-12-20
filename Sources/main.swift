@@ -14,7 +14,7 @@ if CommandLine.arguments.contains("--render") {
 }
 MainActor.assumeIsolated {
     let app = NSApplication.shared
-    let delegate = Rimlight()
+    let delegate = Sorivalo()
     app.setActivationPolicy(.regular)
     app.delegate = delegate
     withExtendedLifetime(delegate) { app.run() }

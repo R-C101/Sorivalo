@@ -22,7 +22,7 @@ final class OutputTap: SystemAudioInput, @unchecked Sendable {
     private var io: AudioDeviceIOProcID?
     // Only deviceQueue touches HAL identifiers. Readers obtain a short-lived
     // strong reference, so an old analyzer can drain safely during shutdown.
-    private let deviceQueue = DispatchQueue(label: "Rimlight.Device", qos: .userInitiated)
+    private let deviceQueue = DispatchQueue(label: "Sorivalo.Device", qos: .userInitiated)
     private let worker = OSAllocatedUnfairLock<Worker?>(initialState: nil)
     private let tuning = OSAllocatedUnfairLock(initialState: Reactivity())
     func setSensitivity(_ value: Double) {
@@ -61,7 +61,7 @@ final class OutputTap: SystemAudioInput, @unchecked Sendable {
     private func connect(spectrum: Bool) throws {
         disconnect()
         let desc = CATapDescription(monoGlobalTapButExcludeProcesses: [])
-        desc.name = "Rimlight beat detection"
+        desc.name = "Sorivalo beat detection"
         desc.isPrivate = true
         desc.muteBehavior = .unmuted
         do {
@@ -78,7 +78,7 @@ final class OutputTap: SystemAudioInput, @unchecked Sendable {
                 (8000...384000).contains(format.mSampleRate)
             else { throw Failure(code: -1) }
             let config: [String: Any] = [
-                kAudioAggregateDeviceNameKey: "Rimlight Input",
+                kAudioAggregateDeviceNameKey: "Sorivalo Input",
                 kAudioAggregateDeviceUIDKey: UUID().uuidString,
                 kAudioAggregateDeviceIsPrivateKey: true,
                 kAudioAggregateDeviceTapAutoStartKey: false,
@@ -127,7 +127,7 @@ final class OutputTap: SystemAudioInput, @unchecked Sendable {
             guard let fifo = RimQueueCreate() else { return nil }
             self.fifo = fifo
             scratch = .allocate(capacity: 16384)
-            timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "Rimlight.DSP", qos: .utility))
+            timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "Sorivalo.DSP", qos: .utility))
             detector = RhythmDetector(rate: rate)
             spectrum = Spectrum(rate: rate)
             limit = local ? 16384 : min(16384, max(2048, Int(rate * 0.06)))

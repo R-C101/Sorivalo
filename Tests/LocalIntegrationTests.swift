@@ -2,7 +2,7 @@ import Cocoa
 
 @MainActor
 func runLocalIntegrationTests(_ file: URL) async throws {
-    let labels = ["First Light", "Rimlight", "Window Studies"]
+    let labels = ["First Light", "Sorivalo", "Window Studies"]
     let metadata = await LocalMetadata.read(file, duration: 12, limit: 384)
     let track = metadata.track
     expect([track.name, track.artist, track.album] == labels, "read MP3 title, artist and album tags")
@@ -10,7 +10,7 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     expect(
         metadata.lyrics.hasWordTiming && metadata.lyrics.cue(at: 4.7)?.text == "stars",
         "read a matching enhanced LRC sidecar")
-    let suite = "RimlightLocalTest-" + UUID().uuidString
+    let suite = "SorivaloLocalTest-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
     let prefs = Preferences(defaults: store)

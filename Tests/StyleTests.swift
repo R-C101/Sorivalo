@@ -2,7 +2,7 @@ import Cocoa
 
 @MainActor
 func testStyles() {
-    let suite = "RimlightStyles-" + UUID().uuidString
+    let suite = "SorivaloStyles-" + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     let p = Preferences(defaults: defaults)

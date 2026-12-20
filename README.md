@@ -1,135 +1,170 @@
-# Rimlight for macOS
+# Sorivalo
 
-By Rishit Chugh
+**A free music visualizer for Mac** · macOS 14.2 or later · Apple silicon and Intel · By Rishit Chugh
 
-A free local music player and companion for Apple Music and Spotify for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
+Play a song in Apple Music or Spotify, or open your own music folder. Sorivalo pulls colors from the album cover, animates the lyrics and lets the beat move everything from a ripple at the edge of your screen to a full-screen Tesla coil.
 
-![Seventeen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
+[Watch the demo](Review/Previews/Sorivalo.mp4) · [Browse the styles](Styles.png) · [Quick Start guide](Quick%20Start.txt) · [Build from source](#build-from-source)
 
-## First launch
+![Sorivalo’s silent preview showing the word “horizon” beside a glowing Ferrofluid shape, with Coastline waves below the album artwork](Preview.png)
 
-A 1.55-second title plays once at launch, including before first setup. The opening waveform follows the same two envelopes as a short synthesized sound bundled with the app. Click to skip. Settings → General → On launch allows a silent title or no intro. Reduce Motion holds a still frame. Opening songs directly skips the intro.
+## Play your first song
 
-The welcome screen starts with Ferrofluid, Words and Coastline. Reopening setup keeps your saved choices. Skip either customization step. Choosing Apple Music or Spotify checks Automation access for that player even when nothing is playing. A denial offers a retry or another source. System beats is a separate opt-in for analyzing all Mac audio. Without it the visualizer follows lyric timing. Local playback and Preview need neither permission. Settings → General can reopen setup.
+1. Open the DMG or unzip the app ZIP, then drag **Sorivalo** to **Applications**. If you have the source code, [build the app](#build-from-source).
+2. Open Sorivalo. Pick your styles and colors, or skip those steps to start with **Words**, **Coastline** and **Ferrofluid**.
+3. Choose a music source. For Music or Spotify, allow Sorivalo to control the selected player when macOS asks. This lets it read the current song and position, pause playback and skip tracks. Switch sources later in the **Playback** menu.
 
-## Apple Music and Spotify
+| Source | How to start | Access needed |
+| --- | --- | --- |
+| Apple Music | Play a song in the Music app on this Mac. | Automation for Music |
+| Spotify | Sign in and play a song in the Spotify desktop app. The web player is unsupported. | Automation for Spotify |
+| Local library | Choose **File → Add Music Folder**, then click a song. | Access to the files you select |
+| Preview | Choose **Playback → Silent Preview** to try the visuals with a simulated beat. | None |
 
-Start a song in the Music or Spotify desktop app and select the matching source in the player, Playback menu or Settings → General. Allow Rimlight to control that app when macOS asks. Each player has its own Automation permission. Rimlight remembers denials independently for Music, Spotify and system audio. If you decline, enable the player under System Settings → Privacy & Security → Automation → Rimlight. Rimlight silently rechecks a previously denied player when it opens or when you return to Rimlight. General also offers an explicit retry. macOS remains the authority for each grant.
+**Try it offline.** Press **⌘L** and open [First Light.mp3](Samples/First%20Light.mp3) from the Samples folder. Keep [First Light.lrc](Samples/First%20Light.lrc) beside it. This 12-second instrumental comes with a short poem timed to the music. Choose **View → Lyrics → Constellation** to watch each word join the pattern.
 
-Rimlight follows one Mac app at a time using AppleScript. Play, pause, previous and next go to the selected app. Sign in directly in Spotify. This integration needs no Spotify Web API account and does not follow a browser tab. Spotify provides an artwork URL. Rimlight downloads the cover from Spotify’s image servers. Both players use separate lyric sources as described below.
+> This development build uses a local signature and has no Apple notarization. [Gatekeeper](https://developer.apple.com/macos/distribution/) may block a downloaded copy. Only run software you trust.
 
-## Local music library
+## Take a 24-second tour
 
-Use File → Add Music Folder (Command-D). Rimlight saves only the folder paths on this Mac and scans recursively in the background when the library opens. Search filenames and folders with Command-4, then choose a song to queue the visible list from that position. Refresh to find changes. Removing a folder leaves the files and active queue intact. Scanning skips hidden files, packages and symbolic links.
+Play a favorite song, then press **⌘5** in Sorivalo. Six combinations of lyrics, lights and 3D scenes run over your music. Your own settings return at the end. Press **⌘5** again to stop early. Disabled effects stay off.
 
+Try Tame Impala’s [Borderline](https://music.apple.com/in/song/1497230972) or [Let It Happen](https://music.apple.com/in/song/1440838060) in the Music app. The [video walkthrough](Review/Previews/Sorivalo.mp4) uses those track names with original demo audio, artwork and text.
 
-For one-time playback, press Command-L, drag audio files onto the window, or choose Rimlight from Finder’s Open With menu. Opening several files makes a play queue. The previous and next controls wrap on a manual press. Playback stops at the end of the last track. The queue lives only in memory. Switching away stops the local player. Returning to local files prepares the selected song paused. Music and other external players keep their own playback state.
+## Make it yours
 
-Try [First Light](Samples/First%20Light.mp3) with its [timed visual poem](Samples/First%20Light.lrc) in the same folder. The 12-second instrumental, artwork and words were made for this demo. The text is synchronized to the arrangement.
+Use **Lyrics**, **Lights** and **3D** in the player to mix 17 lyric styles, 11 edge effects and 7 scenes. Move the pointer to bring the controls back.
 
-- The file picker accepts MP3, M4A, AAC, WAV, AIFF, FLAC and CAF. Codec support depends on the Mac and the file must be unprotected.
-- Local audio goes from AVAudioPlayerNode through a mixer. A copy of the decoded samples feeds the visualizer. This mode requires neither Music automation nor system audio recording permission.
-- For a file named Song.mp3, Rimlight checks Song.ttml and Song.lrc before embedded lyrics. It reads album art from the tags, then checks cover.jpg, cover.png and folder.jpg next to the audio file. If no timing is found, a temporary centered visualizer replaces the lyric area by default. An explicit 3D Off choice is respected. Turn off automatic switching in Settings → Lyrics. Plain text remains available in the transcript.
-- Online lookup for local music is optional and defaults to off. When enabled under Settings → Lyrics, missing synchronized lyrics can be requested using title, artist, album and duration. If the title tag is blank, the file’s base name serves as the title. Audio and folder paths stay local.
+| Try this | Choose in the player | What you'll see |
+| --- | --- | --- |
+| Follow a verse | **Messages** + **Pulse** | A new bubble pushes the previous line up so you can still read it. |
+| Follow individual words | **Drift** + **DJ Bars** | In a large window, words land near the last one as the bars move above and below. |
+| Fill the screen | **Tesla Coil** and **Full screen visualizer** in the 3D menu | Branching arcs reach toward the edges. Switch to **Lava** for a slower flow. |
 
-## Controls
+Press **⌘,** to open Settings. Changes apply as you listen.
 
-Use the gear or Command-comma to open Settings. General sets the source and startup view. Visuals controls backgrounds, colors and layout. Lyrics controls timing and online providers. Audio sets system capture, pulse decay and a global delay for headphones or speakers. Performance controls frame rate and motion. The player keeps its lyric, lighting, 3D and per-song timing controls.
+- **Visuals** lets you blur the cover, use a black background or pick three custom colors with the macOS color wheel or hex codes. Shuffle lyrics, lights and 3D independently on each song change. Effects set to Off stay off.
+- **Lyrics** lets you hide the supporting line in word styles. Pick Lift, Drag, Split, Pop or Shuffle for the transitions between words.
+- **Audio** controls sensitivity and how quickly the lights fade. Raise sensitivity above the default 70% to bring out quieter hits.
+- **Performance** starts at High and 30 fps. Try Native display for a sharp 4K picture, Smooth for up to 60 fps or Reduce motion for steadier visuals.
+- **General** lets you choose the startup view, silence or skip the opening title and run setup again.
 
-**Words** keeps a fixed center. **Drift** moves between nearby positions in larger windows, with shorter hops for quick passages. Both keep a fixed position in the desktop overlay and with Reduce Motion. In the player’s Lyrics menu or Settings → Lyrics, choose Lift, Drag, Split, Pop or Shuffle for word changes. Shuffle avoids consecutive repeats and replays the same sequence after a seek. It runs independently of style shuffle on song changes.
+### Switch views
 
-Turn off **Show full line** to hide the supporting phrase in Words, Drift, Echo, Stamp, Arc, Split flap, Glass chimes and Vinyl. Songs with only line timing still show the main lyric. Turn on estimates to see individual words for those songs.
+| Shortcut | Action |
+| --- | --- |
+| **⌘1** | Return to the listening window |
+| **⌘2** | Keep the 3D scene centered on your desktop with the album and lyrics at the bottom. Clicks pass through to the app underneath. Use the waveform in the menu bar to return. |
+| **⌘3** | Toggle Visualizer Only. Your lyric style is saved for when you switch back. |
+| **⌘F** | Enter or leave full screen |
+| **⌘4** | Open your music library |
 
-Messages scrolls completed bubbles upward over 320 ms or less, keeping up to four rows in the window and three on the desktop. Every lyric style holds the latest word or line until the next one starts, including instrumental breaks. The final lyric stays through the outro. Seeking before the first cue or switching songs clears it. The current playhead determines the visible history, so seeking can rebuild the conversation immediately. Visual holds never extend the actual beat cue.
+## How the beat and lyrics work
 
-**Visualizer only** (Command-3) works in the window and full screen. The 3D menu also has a dedicated Full screen visualizer button. The player hides lyrics, status and track details without erasing the saved lyric choice. If 3D was off it uses Ferrofluid temporarily. Move the mouse to reveal controls. Command-F toggles full screen separately. The window background defaults to the current album artwork, cropped to fill. The desktop overlay always remains transparent.
+**Local files** drive the visuals directly from the audio being played. With **Apple Music or Spotify**, the lights follow lyric cues by default. For a live response to drums, bass and higher frequencies, turn on **Playback → System Beats**. This also lets the visuals follow instrumentals.
 
-## Scenes
+**System Beats is optional.** It analyzes all Mac audio, including other apps. Sorivalo uses no microphone and keeps audio in memory without saving or uploading it. Switching to local music or Preview stops system audio analysis, as does quitting. After a successful connection, Sorivalo remembers your choice for the next time you use Music or Spotify.
 
-Toggle any combination of 3D, lyric and lighting shuffle in Settings → Visuals. New songs pick different styles without overwriting manual choices. Pausing, seeking and reloading lyrics keep the same styles. Off and Visualizer Only choices are respected.
+Open **Timing** in the player to see where the lyrics came from and how precisely they're timed. Sorivalo matches existing lyrics to the playback position. It doesn't transcribe audio.
 
-- Paper Chorus animates folded paper by word. With line timestamps the entire ribbon unfolds together.
-- Coastline layers attack snapshots over eight seconds of playback. A seek or track change clears the old ridges.
-- Sound Lathe turns a four-second history of sound into glass grooves. Tesla Coil keeps the winding still and sends branching discharges to the window edges. Each strike responds to a separate frequency band.
-- Lava blends a central pool with 20 circulating and escaping drops. Both scenes extend past the artwork slot in the window and in full screen. The desktop overlay stays compact.
+- **Word timing** follows supplied word or syllable timestamps. Each word stays visible until the next one arrives.
+- **Line timing** shows the whole line. To see individual words, turn on **Settings → Lyrics → Estimate missing word times**. Adaptive uses the song's pace, syllables and punctuation. Estimates can drift on held notes. Supplied word times always take priority.
+- **Missing timing.** If a song lacks timestamps, the player closes or the lookup fails, the visualizer takes over quietly. Check **Timing** for a short explanation. Your lyric style returns when timing is available again. Turn off **Settings → Lyrics → Show the visualizer when timing is missing** to keep the album layout. Press **⌘T** to read plain text if available.
 
-- Constellation connects individual word-stars. With line-only data, the whole formation appears together. Seeking reconstructs the same pattern.
-- Glass chimes hangs words on translucent prisms that swing at each word onset. Vinyl etches the phrase around a rotating record. Split flap animates hinged letter tiles.
-- Cut glass uses frequency-driven panes around the display. Trefoil maps the 32 frequency bands to sections of a rotating knot. Its thickness and highlights change along the length of the loop.
+### Use your own music and lyrics
 
-## Timing
+Add folders with **⌘D**. Sorivalo searches subfolders for unprotected MP3, M4A, AAC, WAV, AIFF, FLAC and CAF files that your Mac can decode. Search by filename or folder, then click a song to play from that point in the results. Use **Refresh** after adding files. Removing a folder from the library leaves the music on disk.
 
-The public [MusicKit hasLyrics property](https://developer.apple.com/documentation/musickit/song/haslyrics) indicates availability. Rimlight reads playback position and metadata through each player’s scripting dictionary. It sends the song title, artist, album and duration to LRCLIB to find timestamps. The optional AMLL search also sends the title and primary artist to api.amll.dev.
+For a single session, drag files onto the window or press **⌘L**. This replaces the play queue. Pause any other music apps yourself to avoid playing two songs at once.
 
-- **Word timing** uses the supplied word or syllable cues. [LRCLIB](https://lrclib.net/docs.txt) can return a [Lyricsfile](https://github.com/tranxuanthang/lyricsfile/blob/main/SPECIFICATION.md) with measured words. Rimlight parses a subset of block-style YAML and falls back to LRC. Enable [AMLL](https://amll.dev/reference/http-api/native) in Settings → Lyrics for an additional community TTML lookup. Import a local Enhanced LRC or TTML file for the current song with Command-O.
-- **Line timing** displays a whole phrase at its line timestamp. This is the default for songs with no word data. Word-oriented styles can fall back to a line. Untimed text opens in a manual transcript.
-- **Estimated words** is opt-in for live playback. Adaptive uses the median singing pace inferred from other lines, a syllable heuristic and punctuation. Even spacing and Word length offer simpler alternatives within the same vocal span. None can reliably tell which vowel was sustained. The Timing slider shifts the whole song and cannot correct individual words.
-- **Mixed timing** preserves measured cues and applies the selected fallback to the remaining lines. Messages alternates sides by lyric row, without attempting singer identification.
+For a track called `Song.wav`, put any of these files in the same folder.
 
-Community coverage and timing vary with recording, language, spelling and song version. There is no live transcription or forced alignment. No private Apple lyrics endpoint is used.
+- `Song.ttml` can mark the start and end of each word, including held notes.
+- `Song.lrc` marks when each line starts. Enhanced LRC also marks words.
+- `cover.jpg`, `cover.png` or `folder.jpg` supplies artwork if the song has none. Without a cover, the default palette is silver on black.
 
-## Colors and movement
+Sorivalo checks TTML, then LRC, then embedded lyrics. To try another timed file on the current song, press **⌘O** and choose a UTF-8 LRC or TTML file under 2 MB.
 
-**Visual colors** in Lights, 3D and Settings → Visuals defaults to Album cover. The artwork worker samples a 48 × 48 thumbnail, ranks hues by saturation and brightness and builds a three-stop gradient for bars, rails and ribbons. A single hue gets a lighter tint. Monochrome covers get silver. Local songs without a cover use silver on black. Custom offers three persistent sRGB stops via the system color panel or #RRGGBB. Edge glow and 3D use the first and last. Choose Neon, Sunset, Ocean or Silver for a consistent appearance across songs.
+## Troubleshooting
 
-**Sensitivity** in Lights, 3D and Settings → Audio is one shared preference, starting at 70%. The reset arrow restores this value. Sensitivity controls the threshold for detecting quieter attacks, the movement of reactive lights and the amplitude of 3D effects. Brightness and pulse decay remain independent. Steady stays constant, and Reduce Motion takes precedence.
+| What happens | What to try |
+| --- | --- |
+| The app doesn't follow the player | Start a song in the selected desktop app. In **System Settings → Privacy & Security → Automation**, enable Music or Spotify under Sorivalo. Return to Sorivalo and retry in **Settings → General** if needed. |
+| Only the visualizer appears | Check **Settings → Visuals → Visualizer only** and **Timing** in the player. Press **⌘R** to retry a lookup. Some releases have no matching lyrics. |
+| Lyrics appear early or late | Adjust **Timing** for this track. **⌘]** moves lyrics 0.1 seconds earlier, **⌘[** moves them later and **⌘0** resets. For Bluetooth delay across songs, use **Settings → Audio → Output delay**. |
+| System Beats has no signal | Check **System Settings → Privacy & Security → Screen & System Audio Recording**, then retry in **Settings → Audio**. Some audio devices and protected streams may supply no usable signal. |
+| Playback stutters | In **Settings → Performance**, choose **Use Economy at 30 fps and stop capture**. Try raising resolution again before re-enabling System Beats. |
+| macOS asks for access after an update | macOS manages each permission. Rebuilding with a [local signature](https://developer.apple.com/forums/thread/751658) can cause another prompt. |
 
-## Audio and performance
+## Privacy and online services
 
-Local pause keeps the audio graph ready for 1.5 seconds, then releases the analyzer and suspends the engine. Play and pause update the local clock immediately. If the player reports playback at a stationary position during loading, Rimlight holds the lyric and beat clock until the playhead advances. Artwork decoding stays off the serial Music executor.
+- **Song lookup** uses [LRCLIB](https://lrclib.net) for Music and Spotify. Searches send title and artist, and may include album and duration. Spotify covers load from Spotify's image servers.
+- **Local lookup is off by default.** Enabling it in **Settings → Lyrics** lets songs with an artist tag and no timed lyrics use the same lookup. An untagged title falls back to the filename without its extension. Folder paths stay on your Mac.
+- **A second lookup** is optional. Enabling it also sends the title and primary artist to [AMLL](https://amll.dev) for community word timing.
+- **On this Mac**, Sorivalo saves settings and chosen folders, using read-only bookmarks where supported. The queue and search index last only for the session. Sorivalo doesn't build a collection of downloaded covers or lyrics.
 
-System beats starts off. After a successful opt-in, it reconnects for Apple Music and Spotify on launch and when switching back from Local or Preview. Quitting stops analysis. Switching it off, an audio connection failure or overload clears the saved choice. macOS manages authorization separately. The development build uses ad hoc signing, so a rebuilt binary can prompt again. [Apple explains why code identity matters](https://developer.apple.com/forums/thread/751658). [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
+## Build from source
 
-The HAL callback in Audio/Capture.c copies mono Float32 into a bounded single-producer/single-consumer buffer. It allocates nothing, never waits for the renderer and drops incoming visualization samples when full. A separate worker reads every 16 ms, discards stale backlog, measures bass, midrange and treble levels every 10 ms and optionally computes a Hann-windowed 2,048-point FFT for 32 bands. The three bands have independent thresholds and retrigger intervals. A continuous level envelope keeps softer passages moving between attacks. Pulse-only effects avoid the FFT. Frequent queue drops disable analysis. Audio samples stay in memory. If a device still glitches when capture starts, disable the waveform switch. Cue-driven visuals remain available.
-
-Settings → Performance separates frame rate from render resolution. The defaults are 30 fps and High. Choose Smooth for up to 60 fps. Native display uses the window’s backing scale, including when moving to a different screen. Animated borders draw only the visible strips. Higher quality uses more memory and GPU time. Cover detail depends on the image the player supplies.
-
-| Resolution | 3D side | Animated border span | Artwork decode limit |
-| --- | --- | --- | --- |
-| Economy | 576 px | 960 px | 1536 px |
-| Balanced | 960 px | 1920 px | 2048 px |
-| High | 1440 px | 2880 px | 3072 px |
-| Native display | View pixels | Window pixels | 4096 px |
-
-These limits never increase the 3D canvas beyond its display size. For example, a 3840 × 2160 full-screen visualizer uses a 2160 × 2160 square for the centered object at Native display. Static layers and unchanged text are reused. Reduce Motion removes most visual movement. Capture and the GPU are independent of lyric lookup.
-
-## Development
-
-With Xcode selected, from the project directory run
+With Xcode selected, run these commands in Terminal from the project folder.
 
 ```sh
 ./test.sh
 ./build.sh
-open Rimlight.app
+open Sorivalo.app
 ```
 
-For a consistent development signature across builds, set `RIMLIGHT_SIGN_IDENTITY` to the same valid Apple Development identity in your keychain before running `./build.sh`. With no identity specified, development builds use ad hoc signing. This script does not notarize the app.
+The scripts use Swift, Clang and Apple frameworks. No package installation or API keys are needed. The build creates a universal app for Apple silicon and Intel, verifies the packaged app and produces app and source ZIPs. Run `./make-dmg.sh` after building to create and verify `Sorivalo-macOS.dmg`.
 
-Run `./test.sh --bookmarks` in a normal Mac session to verify read-only folder access using temporary test directories. Saved library paths upgrade on the next scan. Removing a folder removes its bookmark. Existing paths remain usable on volumes without bookmark support.
+<details>
+<summary>Development builds and integration tests</summary>
 
-Run `./test.sh --sample` from a normal Mac terminal for the local playback integration test. This uses manual rendering to memory with Apple’s installed audio components. It produces no speaker output. Use `./test.sh --local /path/to/song.mp3` for an additional non-silent track over two seconds long.
+Use `./build.sh --stage` to compile into `.build/release` without replacing the working app. Run `./package.sh` to package that staged build. Set `SORIVALO_SIGN_IDENTITY` to a valid Apple Development identity in your keychain for consistent signing across builds. The default is ad hoc signing. These scripts do not notarize the app.
 
-Use `./test.sh --metal` to render every 3D effect at two audio levels in an offscreen GPU texture. It also checks full-frame arc reach, motion over time and Reduce Motion. Add `--scene-frames --title-frames` to export short image sequences and the cue in .build.
+Run the extended tests in a logged-in Mac session.
 
-The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session to compile the Apple Music scripts and, if installed, the Spotify scripts. Run `./test.sh --spotify-live` only with a song open in Spotify. It checks live playback, loads cover art and performs the usual LRCLIB lookup without changing playback or recording audio.
+```sh
+./test.sh --metal --sample --scripts --bookmarks
+```
 
-- App, Commands, Settings and Controls own windows, the menu bar and the SwiftUI popover. Preferences maintains shared state and persists customization.
-- Session owns playback polling, cancellation and source changes. LocalPlayer manages the audio graph. LocalFiles handles metadata, file selection and queue state. Library and LibraryView manage saved music folders, indexing and search. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
-- Stage, Presentation and Render files share layout and layer composition. Palette samples colors on artwork changes. Typography, Lighting and Orb files draw individual scenes. OrbShader contains the Metal source. OrbFallback provides a software path.
-- Pulse, Rhythm, Spectrum and Audio/Capture handle system audio separately from the display link.
+- `--metal` renders the scenes offscreen and checks animation, Reduce Motion and resource lifetimes across repeated cover changes. Add `--scene-frames --title-frames` to export frames and the startup sound in `.build`.
+- `--sample` checks local playback in memory without speaker output. Use `--local /path/to/song.mp3` for a non-silent track over two seconds long.
+- `--scripts` compiles the Music scripts and, when installed, the Spotify scripts.
+- `--bookmarks` tests read-only access with temporary folders.
+- Separately, `./test.sh --spotify-live` reads the current desktop Spotify track and requests artwork and lyrics over the network. Start a song first.
 
-Tests use generated cues and tones. Capture tests exercise buffer wraparound, a stalled reader and concurrent handoff. Their timings describe memory copies on the test machine, not end-to-end latency. Before release test live playback through the intended speakers, headphones and Bluetooth devices, denied permissions, external displays, full screen and seeking.
+Run `Sorivalo.app/Contents/MacOS/Sorivalo --render` to regenerate the preview and style gallery.
 
-## Storage and resource lifetime
+</details>
 
-Rimlight persists preferences and selected music folders. The queue and search index live in memory. Network requests use an ephemeral session with response caching, cookie storage and saved credentials disabled. Streaming caps are 32 MB per Spotify cover and under 8 MB per lyric response. Covers decode one at a time. The active song and visible layers keep the data needed to draw them. Switching views discards the inactive canvas’s frame, display buffers and old cover reference. Turning off 3D releases the Metal view’s drawable resources.
+<details>
+<summary>Where to find the code</summary>
 
-Run `./test.sh --metal` for the offscreen canvas lifetime checks, including 64 cover replacements. These tests cover object retention in the tested paths. They do not measure long-session memory under every display or audio configuration. Packaging scripts remove their own temporary directories on exit. The compiler cache, diagnostics and staged app in `.build` belong to the development workspace and stay outside the distributed app.
+- [App](Sources/App.swift), [Commands](Sources/Commands.swift) and [Settings](Sources/Settings.swift) manage windows, menus and preferences.
+- [Session](Sources/Session.swift) coordinates playback, artwork and lyric requests. [Music](Sources/Music.swift) talks to the two desktop players through AppleScript. [Library](Sources/Library.swift) and [LocalPlayer](Sources/LocalPlayer.swift) handle folders and playback.
+- [Lyrics](Sources/Lyrics.swift) matches recordings. [Timing](Sources/Timing.swift) tracks the playhead and [LyricsEstimation](Sources/LyricsEstimation.swift) fills missing word times.
+- [Capture](Audio/Capture.c) hands samples to a bounded buffer without waiting for rendering. [Rhythm](Sources/Rhythm.swift) tracks bass, midrange and treble attacks. [Spectrum](Sources/Spectrum.swift) supplies 32 frequency bands when a scene needs them.
+- [Stage](Sources/Stage.swift) lays out the visuals. [Typography](Sources/Typography.swift), [Lighting](Sources/Lighting.swift) and [Orb](Sources/Orb.swift) draw the scenes. The 3D renderer has a [Metal shader](Sources/OrbShader.swift) and a [software fallback](Sources/OrbFallback.swift).
 
-## Support and credits
+</details>
 
-Open **Rimlight → Support and Credits** or **Settings → Support**. The guide ships in the app. There are no automatic requests for ratings or financial support. After publication, set `RimlightRepositoryURL` and `RimlightSupportURL` in Info.plist before building. The first accepts a public GitHub repository URL, the second a public GitHub Sponsors or Buy Me a Coffee profile. Empty values keep the corresponding buttons hidden. Never embed account numbers or credentials.
+<details>
+<summary>Performance and memory limits</summary>
 
-## Sharing
+The Core Audio callback copies mono samples without allocating memory. A [worker](Sources/Pulse.swift) checks the buffer every 16 ms and drops stale data if it falls behind. Repeated overload stops system capture. The capture tests measure sample transfer only. Check live playback separately with the intended speakers or headphones.
 
-The ZIP contains an ad-hoc signed app and quick-start instructions. No purchase, activation server or subscription is required. A downloaded build may be blocked by Gatekeeper. See [Apple's distribution guide](https://developer.apple.com/macos/distribution/) for Developer ID signing and notarization. A DMG is another container for the same app. It does not change signing requirements. Review provider terms and content rights before public distribution. The [Spotify Developer Policy](https://developer.spotify.com/policy) restricts combining Spotify Platform content with third-party lyrics and synchronized visuals. How the [Developer Terms](https://developer.spotify.com/terms) apply to the desktop app’s AppleScript interface remains unconfirmed.
+[Downloads](Sources/BoundedDownload.swift) use an ephemeral session. Each Spotify image is capped at 32 MB and each lyric response at just under 8 MB. Covers decode one at a time. Switching views releases the inactive canvas’s frame and cover references.
+
+[Resolution](Sources/Resolution.swift) is independent of frame rate. These are upper limits in pixels. The visualizer uses fewer pixels in a smaller window.
+
+| Setting | Centered 3D side | Animated border span | Cover decode limit |
+| --- | --- | --- | --- |
+| Economy | 576 | 960 | 1536 |
+| Balanced | 960 | 1920 | 2048 |
+| High | 1440 | 2880 | 3072 |
+| Native display | View pixels | Window pixels | 4096 |
+
+</details>
+
+Before public distribution, review [Apple's signing and notarization guidance](https://developer.apple.com/macos/distribution/), provider terms and content rights. The [Spotify Developer Policy](https://developer.spotify.com/policy) restricts combining Spotify Platform content with third-party lyrics and synchronized visuals. How the [Developer Terms](https://developer.spotify.com/terms) apply to the desktop AppleScript interface remains unconfirmed.
+
+For the guide and credits inside the app, open **Sorivalo → Support and Credits**.

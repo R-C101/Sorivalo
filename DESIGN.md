@@ -1,5 +1,5 @@
 ---
-name: Rimlight
+name: Sorivalo
 description: A macOS listening stage with timed lyrics and lighting sampled from the album cover.
 colors:
   hot-fallback: "#ff9856"
@@ -63,7 +63,7 @@ components:
     rounded: "{rounded.sleeve}"
 ---
 
-# Design System: Rimlight
+# Design System: Sorivalo
 
 ## Overview
 

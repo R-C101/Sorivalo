@@ -258,5 +258,5 @@ func writeIcon() throws {
             chunks.append(chunk(tags[index][density - 1], png))
         }
     }
-    try chunk("icns", chunks).write(to: URL(fileURLWithPath: ".build/Rimlight.icns"))
+    try chunk("icns", chunks).write(to: URL(fileURLWithPath: ".build/Sorivalo.icns"))
 }

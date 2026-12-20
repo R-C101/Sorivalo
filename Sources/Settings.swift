@@ -25,7 +25,7 @@ final class SettingsWindow {
                 contentRect: NSRect(x: 0, y: 0, width: 590, height: 558),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             settings.isReleasedWhenClosed = false
-            settings.title = "Rimlight Settings"
+            settings.title = "Sorivalo Settings"
             settings.level = .floating
             settings.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             settings.contentView = NSHostingView(
@@ -116,7 +116,7 @@ private struct SettingsView: View {
                 musicPermission
             } else if p.source == .spotify {
                 hint(
-                    "Play a song in the Spotify desktop app on this Mac. Rimlight can’t follow the web player.")
+                    "Play a song in the Spotify desktop app on this Mac. Sorivalo can’t follow the web player.")
             }
             HStack {
                 Button("Music library…") { action(.library) }
@@ -130,7 +130,7 @@ private struct SettingsView: View {
             Picker("On launch", selection: $p.launchStyle) {
                 ForEach(LaunchStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            Picker("Open Rimlight in", selection: $p.startup) {
+            Picker("Open Sorivalo in", selection: $p.startup) {
                 ForEach(LaunchView.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             Toggle("Hide idle controls in full screen and Visualizer Only", isOn: $p.autoHide)
@@ -153,7 +153,7 @@ private struct SettingsView: View {
     @ViewBuilder private var musicPermission: some View {
         Label("\(p.source.rawValue) controls are disabled", systemImage: "lock.fill")
         hint(
-            "Allow \(p.source.appName) under Rimlight in Privacy & Security → Automation to follow the current track and control playback. Local music and Preview work without it."
+            "Allow \(p.source.appName) under Sorivalo in Privacy & Security → Automation to follow the current track and control playback. Local music and Preview work without it."
         )
         HStack {
             PrivacyButton(audio: false)
@@ -235,7 +235,7 @@ private struct SettingsView: View {
         }
         Section("Local music") {
             hint(
-                "Rimlight checks the song and matching files next to it. For Song.wav, use Song.lrc or Song.ttml. Import to use a different file for this play."
+                "Sorivalo checks the song and matching files next to it. For Song.wav, use Song.lrc or Song.ttml. Import to use a different file for this play."
             )
             HStack {
                 Button("Import timed lyrics…") { action(.importFile) }
@@ -248,7 +248,7 @@ private struct SettingsView: View {
         Section("Online lyrics") {
             Toggle("Search online for missing local lyrics", isOn: $p.onlineLocal)
             hint(
-                "For Apple Music and Spotify, Rimlight sends the title, artist, album and duration to LRCLIB to look up lyrics. Local files use this service only when enabled and the artist is known."
+                "For Apple Music and Spotify, Sorivalo sends the title, artist, album and duration to LRCLIB to look up lyrics. Local files use this service only when enabled and the artist is known."
             )
             Toggle("Try a second source for word timing", isOn: $p.community)
             hint(
@@ -269,7 +269,7 @@ private struct SettingsView: View {
             } else if p.source.isExternal && (p.audioBlocked || p.missingSignal) {
                 hint(
                     p.audioBlocked
-                        ? "System beats is disabled because macOS denied audio access. Allow Rimlight in Privacy & Security → Screen & System Audio Recording, then retry. Lyric timing still works."
+                        ? "System beats is disabled because macOS denied audio access. Allow Sorivalo in Privacy & Security → Screen & System Audio Recording, then retry. Lyric timing still works."
                         : "No sound detected. A quiet track, protected audio or missing system audio access can cause this. Check Screen & System Audio Recording if music is playing."
                 )
                 HStack {
@@ -281,7 +281,7 @@ private struct SettingsView: View {
                 p.source == .local
                     ? "Local files drive the visuals directly. System audio capture is off."
                     : p.source.isExternal
-                        ? "Analyzes all Mac audio while Rimlight runs. Audio stays in memory. No microphone is used. This setting is remembered for Apple Music and Spotify. Turn it off to follow lyric timing."
+                        ? "Analyzes all Mac audio while Sorivalo runs. Audio stays in memory. No microphone is used. This setting is remembered for Apple Music and Spotify. Turn it off to follow lyric timing."
                         : "Choose Apple Music or Spotify in General to use system beats. Preview uses a simulated rhythm."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -318,7 +318,7 @@ private struct SettingsView: View {
             }
             Text(p.resolution.details).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Reduce motion", isOn: $p.reduceMotion)
-            Text("Keeps the lights steady and reduces animation. Rimlight also follows Reduce Motion in macOS.")
+            Text("Keeps the lights steady and reduces animation. Sorivalo also follows Reduce Motion in macOS.")
                 .foregroundStyle(.secondary)
         }
         Section("Playback stability") {

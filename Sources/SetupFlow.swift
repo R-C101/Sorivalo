@@ -25,7 +25,7 @@ struct SetupFlow: View {
         func help(_ player: PlaybackSource) -> String {
             switch self {
             case .denied:
-                return "To follow songs and control playback, turn on \(player.appName) under Rimlight in System Settings → Privacy & Security → Automation, then retry."
+                return "To follow songs and control playback, turn on \(player.appName) under Sorivalo in System Settings → Privacy & Security → Automation, then retry."
             case .notInstalled:
                 return "Install the \(player.appName) app on this Mac, open it and sign in. You can also choose a different source."
             case .unavailable:
@@ -49,7 +49,7 @@ struct SetupFlow: View {
                 VStack(spacing: 20) {
                     ProgressView()
                     Text("Connecting to \(source.rawValue)").font(.title.bold())
-                    Text("Allow Rimlight to control \(source.appName) when macOS asks.")
+                    Text("Allow Sorivalo to control \(source.appName) when macOS asks.")
                         .foregroundStyle(.secondary)
                 }.task {
                     do {

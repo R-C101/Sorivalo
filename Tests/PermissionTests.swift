@@ -3,7 +3,7 @@ import Foundation
 
 @MainActor
 func testPermissions() {
-    let suite = "RimlightAccess-" + UUID().uuidString
+    let suite = "SorivaloAccess-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
     let p = Preferences(defaults: store)
@@ -75,7 +75,7 @@ private final class TestAudioInput: SystemAudioInput {
 
 @MainActor
 func testRememberedBeats() {
-    let suite = "RimlightBeats-" + UUID().uuidString
+    let suite = "SorivaloBeats-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
     let p = Preferences(defaults: store)

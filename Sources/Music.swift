@@ -44,7 +44,7 @@ actor Music: ExternalPlayer {
         var source: String { Script.transport(self).source(for: .apple) }
     }
 
-    private let queue = DispatchSerialQueue(label: "Rimlight.Music", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "Sorivalo.Music", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private let language: OSALanguageInstance?

@@ -46,7 +46,7 @@ func testSpotify() throws {
 /// and LRCLIB requests, without sending transport commands or capturing audio.
 @MainActor
 func testSpotifyPlayback() async throws {
-    let suite = "RimlightSpotify-" + UUID().uuidString
+    let suite = "SorivaloSpotify-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
     let p = Preferences(defaults: store)

@@ -4,15 +4,15 @@ cd "$(dirname "$0")"
 mkdir -p .build
 work="$(mktemp -d "$PWD/.build/dmg.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
-folder="$work/Rimlight"
+folder="$work/Sorivalo"
 mkdir -p "$folder"
-ditto --norsrc Rimlight.app "$folder/Rimlight.app"
-codesign --verify --all-architectures --strict "$folder/Rimlight.app"
+ditto --norsrc Sorivalo.app "$folder/Sorivalo.app"
+codesign --verify --all-architectures --strict "$folder/Sorivalo.app"
 cp "Quick Start.txt" "$folder/"
 ditto --norsrc Samples "$folder/Samples"
 ln -s /Applications "$folder/Applications"
 # Author the HFS filesystem without mounting a writable disk image.
-hdiutil makehybrid -o "$work/raw.dmg" "$folder" -hfs -hfs-volume-name Rimlight
-hdiutil convert "$work/raw.dmg" -format UDZO -o "$work/Rimlight.dmg"
-hdiutil verify "$work/Rimlight.dmg"
-cp "$work/Rimlight.dmg" Rimlight-macOS.dmg
+hdiutil makehybrid -o "$work/raw.dmg" "$folder" -hfs -hfs-volume-name Sorivalo
+hdiutil convert "$work/raw.dmg" -format UDZO -o "$work/Sorivalo.dmg"
+hdiutil verify "$work/Sorivalo.dmg"
+cp "$work/Sorivalo.dmg" Sorivalo-macOS.dmg

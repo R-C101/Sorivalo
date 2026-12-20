@@ -175,7 +175,7 @@ enum Lyrics {
         var request = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        request.setValue("Rimlight/\(version) (macOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Sorivalo/\(version) (macOS)", forHTTPHeaderField: "User-Agent")
         let (data, status) = try await BoundedDownload.fetch(request, maxBytes: 7_999_999)
         switch status {
         case 404: return nil

@@ -14,7 +14,7 @@ struct LibraryView: View {
                     Label("Your music library", systemImage: "music.note.house")
                 } description: {
                     Text(
-                        "Choose a folder to browse and play music from this Mac. Rimlight remembers your folders and leaves the files where they are."
+                        "Choose a folder to browse and play music from this Mac. Sorivalo remembers your folders and leaves the files where they are."
                     )
                     .frame(maxWidth: 350)
                 } actions: {

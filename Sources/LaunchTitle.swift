@@ -147,7 +147,7 @@ final class LaunchTitle: NSView {
         c.setBlendMode(.normal)
         let font = NSFont(name: "AvenirNext-Bold", size: 88) ?? NSFont.boldSystemFont(ofSize: 88)
         let title = NSAttributedString(
-            string: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Rimlight",
+            string: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Sorivalo",
             attributes: [
                 .font: font, .kern: -2.4 + 7 * (1 - attack),
                 .foregroundColor: Color.white,

@@ -3,12 +3,12 @@ import AppKit
 @MainActor
 final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private let p: Preferences
-    private unowned let owner: Rimlight
+    private unowned let owner: Sorivalo
     private let session: ListeningSession
     private var checks = [NSMenuItem: () -> Bool]()
     private var actions = [NSMenuItem: () -> Void]()
 
-    init(defaults: Preferences, session: ListeningSession, owner: Rimlight) {
+    init(defaults: Preferences, session: ListeningSession, owner: Sorivalo) {
         p = defaults
         self.session = session
         self.owner = owner
@@ -104,13 +104,13 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func install(_ icon: NSStatusItem) {
         let main = NSMenu()
         let status = NSMenu()
-        let app = submenu(main, "Rimlight")
-        item(app, "About Rimlight") { NSApp.orderFrontStandardAboutPanel(nil) }
+        let app = submenu(main, "Sorivalo")
+        item(app, "About Sorivalo") { NSApp.orderFrontStandardAboutPanel(nil) }
         item(app, "Support and Credits…") { [weak owner] in owner?.run(.support) }
         app.addItem(.separator())
         item(app, "Settings…", ",") { [weak owner] in owner?.run(.settings) }
         app.addItem(.separator())
-        item(app, "Quit Rimlight", "q") { NSApp.terminate(nil) }
+        item(app, "Quit Sorivalo", "q") { NSApp.terminate(nil) }
         let file = submenu(main, "File")
         item(file, "Music Library…", "4") { [weak owner] in owner?.run(.library) }
         item(file, "Add Music Folder…", "d") { [weak owner] in owner?.run(.addFolders) }
@@ -141,7 +141,7 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
         status.addItem(.separator())
         item(status, "Settings…") { [weak owner] in owner?.run(.settings) }
         item(status, "Support and Credits…") { [weak owner] in owner?.run(.support) }
-        item(status, "Quit Rimlight") { NSApp.terminate(nil) }
+        item(status, "Quit Sorivalo") { NSApp.terminate(nil) }
         icon.menu = status
     }
 }

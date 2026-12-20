@@ -200,7 +200,7 @@ final class ListeningSession {
         current = nil
         clock.set(0, at: now, running: false, reset: true)
         preferences.playing = false
-        state.track = Track(name: "Rimlight", artist: preferences.source.rawValue, album: "", duration: 0)
+        state.track = Track(name: "Sorivalo", artist: preferences.source.rawValue, album: "", duration: 0)
         state.source = preferences.source.rawValue
         display(Score())
         preferences.notice = notice
@@ -517,7 +517,7 @@ final class ListeningSession {
             setSystemBeats(false)
             onError?(
                 "Switched to lyric lighting",
-                "Audio analysis fell behind. Rimlight stopped capturing system audio to reduce load.")
+                "Audio analysis fell behind. Sorivalo stopped capturing system audio to reduce load.")
         }
         let signal = (local || p.audio) && t - sample.signal < 0.5
         if p.audio {
@@ -587,7 +587,7 @@ extension ListeningSession {
     }
 
     private func localIdle() {
-        state.track = Track(name: "Local files", artist: "Rimlight", album: "", duration: 0)
+        state.track = Track(name: "Local files", artist: "Sorivalo", album: "", duration: 0)
         state.source = "Local files"
         preferences.notice = .library
         preferences.playing = false

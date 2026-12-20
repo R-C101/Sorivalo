@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var panel: NSPanel!
     private let canvas = Canvas()
@@ -32,7 +32,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 690),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentMinSize = NSSize(width: 880, height: 540)
-        window.title = "Rimlight"
+        window.title = "Sorivalo"
         window.collectionBehavior = [.fullScreenPrimary]
         window.contentView = canvas
         window.isReleasedWhenClosed = false
@@ -56,8 +56,8 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView = dock
 
         icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Rimlight")
-        icon.button?.toolTip = "Rimlight"
+        icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Sorivalo")
+        icon.button?.toolTip = "Sorivalo"
         footer = NSHostingView(rootView: ControlBar(p: defaults) { [weak self] in self?.run($0) })
         footer.translatesAutoresizingMaskIntoConstraints = false
         canvas.addSubview(footer)
@@ -113,10 +113,10 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             name: NSWorkspace.didLaunchApplicationNotification, object: nil)
         if !defaults.setupComplete && pendingFiles.isEmpty {
             let main = NSMenu()
-            let menu = NSMenu(title: "Rimlight")
-            main.addItem(withTitle: "Rimlight", action: nil, keyEquivalent: "").submenu = menu
+            let menu = NSMenu(title: "Sorivalo")
+            main.addItem(withTitle: "Sorivalo", action: nil, keyEquivalent: "").submenu = menu
             menu.addItem(
-                withTitle: "Quit Rimlight", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+                withTitle: "Quit Sorivalo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             NSApp.mainMenu = main
             showSetup(firstLaunch: true)
         } else {
@@ -151,7 +151,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setup.titleVisibility = .hidden
         setup.isMovableByWindowBackground = true
         setup.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        setup.title = "Welcome to Rimlight"
+        setup.title = "Welcome to Sorivalo"
         let hosting = NSHostingView(
             rootView: SetupFlow(
                 p: defaults,
@@ -248,7 +248,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     guard defaults.source == source else { return }
                     session.onError?(
                         "\(source.rawValue) access is unavailable",
-                        "Open \(source.appName) and check Rimlight in Privacy & Security → Automation.")
+                        "Open \(source.appName) and check Sorivalo in Privacy & Security → Automation.")
                 }
             }
         case .support: settings.show(defaults, tab: .support) { [weak self] in self?.run($0) }
@@ -266,7 +266,7 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let libraryWindow else { return }
             let dialog = NSOpenPanel()
             dialog.title = "Add music folders"
-            dialog.message = "Rimlight remembers these folders and looks for music in their subfolders."
+            dialog.message = "Sorivalo remembers these folders and looks for music in their subfolders."
             dialog.prompt = "Add to Library"
             dialog.canChooseDirectories = true
             dialog.canChooseFiles = false

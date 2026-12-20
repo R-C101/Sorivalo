@@ -17,14 +17,14 @@ struct ProjectLinks {
             else { return nil }
             return url
         }
-        if let repo = url("RimlightRepositoryURL"), repo.host == "github.com",
+        if let repo = url("SorivaloRepositoryURL"), repo.host == "github.com",
             repo.pathComponents.count == 3, repo.pathComponents[1] != "sponsors"
         {
             repository = repo
         } else {
             repository = nil
         }
-        if let page = url("RimlightSupportURL"),
+        if let page = url("SorivaloSupportURL"),
             (page.host == "github.com" && page.pathComponents.count == 3
                 && page.pathComponents[1] == "sponsors")
                 || (["buymeacoffee.com", "www.buymeacoffee.com"].contains(page.host)
@@ -47,7 +47,7 @@ struct SupportView: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable().frame(width: 58, height: 58)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Rimlight").font(.custom("AvenirNext-Bold", size: 21))
+                    Text("Sorivalo").font(.custom("AvenirNext-Bold", size: 21))
                     Text("By Rishit Chugh").foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -59,7 +59,7 @@ struct SupportView: View {
             }
         }
         if links.repository != nil || links.sponsorship != nil {
-            Section("Support Rimlight") {
+            Section("Support Sorivalo") {
                 if let url = links.repository {
                     Link(destination: url) { Label("Star on GitHub", systemImage: "star") }
                 }

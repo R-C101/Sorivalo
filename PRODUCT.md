@@ -11,4 +11,4 @@ Swift with AppKit, SwiftUI, Metal, Accelerate and Core Audio. A small C callback
 Give Mac listeners a free way to play local files and follow Apple Music or Spotify with timed lyrics, artwork, reactive lighting and optional 3D visuals. Show the available timing quality and let listeners opt into approximations or local audio analysis.
 
 ## Operating context
-Rimlight plays local files or follows Apple Music or Spotify on the Mac. Provide a resizable full-screen listening window and a desktop overlay, packaged for sharing with other Mac users. The demo is original sample content.
+Sorivalo plays local files or follows Apple Music or Spotify on the Mac. Provide a resizable full-screen listening window and a desktop overlay, packaged for sharing with other Mac users. The demo is original sample content.

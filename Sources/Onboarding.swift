@@ -198,19 +198,19 @@ struct OnboardingView: View {
         case .apple, .spotify:
             if let source {
                 note(
-                    "Allow Automation to read and control playback in the \(source.appName) app on this Mac. Rimlight sends the title, artist, album and duration to LRCLIB for lyrics."
+                    "Allow Automation to read and control playback in the \(source.appName) app on this Mac. Sorivalo sends the title, artist, album and duration to LRCLIB for lyrics."
                 )
             }
             Divider().padding(.vertical, 12)
             Toggle("Use system beats (optional)", isOn: $beats)
                 .toggleStyle(.switch).controlSize(.small).font(.system(size: 14, weight: .medium))
             note(
-                "Follow beats from all Mac audio. Rimlight remembers this choice and stops listening when you quit. Audio stays on your Mac. No microphone is used."
+                "Follow beats from all Mac audio. Sorivalo remembers this choice and stops listening when you quit. Audio stays on your Mac. No microphone is used."
             )
             .padding(.top, 6)
         case .local:
             note(
-                "Choose folders in your library. Rimlight plays the files and reads their beats directly. No Automation or system audio permission is needed."
+                "Choose folders in your library. Sorivalo plays the files and reads their beats directly. No Automation or system audio permission is needed."
             )
             note("Your audio stays on your Mac. You can turn on online lyric searches in Settings → Lyrics.")
                 .padding(.top, 14)
@@ -312,7 +312,7 @@ private struct ScenePreview: View {
             }
             VStack {
                 VStack(spacing: 0) {
-                    Text("Rimlight").font(.custom("AvenirNext-Bold", size: 25))
+                    Text("Sorivalo").font(.custom("AvenirNext-Bold", size: 25))
                     Text("By Rishit Chugh").font(.system(size: 12, weight: .medium))
                 }
                 Spacer()

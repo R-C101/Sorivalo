@@ -200,7 +200,7 @@ final class OrbView: NSView, MTKViewDelegate {
                 self.needsDisplay = true
                 self.needsLayout = true
             } catch {
-                Logger(subsystem: "Rimlight", category: "Orb").error(
+                Logger(subsystem: "Sorivalo", category: "Orb").error(
                     "Metal fallback: \(error.localizedDescription)")
             }
         }
