@@ -2,20 +2,6 @@ import AVFoundation
 import Cocoa
 import UniformTypeIdentifiers
 
-enum PlaybackSource: String, CaseIterable {
-    case apple = "Apple Music"
-    case local = "Local files"
-    case preview = "Preview"
-
-    var symbol: String {
-        switch self {
-        case .apple: return "music.note"
-        case .local: return "folder"
-        case .preview: return "play.rectangle"
-        }
-    }
-}
-
 struct LocalMetadata {
     let track: Track
     let sleeve: Sleeve?

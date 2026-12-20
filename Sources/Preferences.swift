@@ -117,11 +117,16 @@ final class Preferences: ObservableObject {
     }
 
     // Authorization may change outside the app. Never persist a permission guess.
-    @Published var musicBlocked = false
+    @Published private var blockedPlayers = Set<PlaybackSource>()
+    func setBlocked(_ blocked: Bool, for source: PlaybackSource) {
+        guard source.isExternal, blocked != blockedPlayers.contains(source) else { return }
+        if blocked { blockedPlayers.insert(source) } else { blockedPlayers.remove(source) }
+    }
+
     @Published var audioBlocked = false
     @Published var missingSignal = false
-    var transportBlocked: Bool { source == .apple && musicBlocked }
-    var canStartBeats: Bool { source == .apple && !connecting && !musicBlocked && !audioBlocked }
+    var transportBlocked: Bool { blockedPlayers.contains(source) }
+    var canStartBeats: Bool { source.isExternal && !connecting && !transportBlocked && !audioBlocked }
     @Published var audio = false
     @Published var connecting = false
     @Published var resolution: RenderResolution { didSet { save(resolution.rawValue, "resolution") } }

@@ -42,7 +42,9 @@ final class Commands: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
     }
     private func playback(_ menu: NSMenu) {
-        item(menu, "Apple Music", checked: { [p] in p.source == .apple }) { [p] in p.source = .apple }
+        for source in PlaybackSource.allCases where source.isExternal {
+            item(menu, source.rawValue, checked: { [p] in p.source == source }) { [p] in p.source = source }
+        }
         item(menu, "Music Library…") { [weak owner] in owner?.run(.library) }
         item(menu, "Open Local Files…") { [weak owner] in owner?.run(.openAudio) }
         item(menu, "Silent Preview", checked: { [p] in p.source == .preview }) { [p] in p.source = .preview }

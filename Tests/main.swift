@@ -93,6 +93,7 @@ expect(
 expect(line.cue(at: 1)?.row != line.cue(at: 9)?.row, "repeated lines retain distinct identities")
 runLyricsTests()
 runSceneTests()
+testWordMotion()
 
 let reply = NSAppleEventDescriptor.list()
 for (i, field) in [
@@ -111,6 +112,8 @@ runResolutionTests()
 
 testStyles()
 testPermissions()
+try testSpotify()
+if CommandLine.arguments.contains("--spotify-live") { try await testSpotifyPlayback() }
 if CommandLine.arguments.contains("--metal") { try testMetal() }
 runQueueTests()
 try await testLibrary()

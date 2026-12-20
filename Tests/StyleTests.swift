@@ -55,7 +55,10 @@ func testStyles() {
         "color wheel and hex values round-trip in sRGB")
     p.customColors = CustomColors([0x99bbff, 0x22ffff, 0xef3588])
     p.colors = .custom
+    p.showWordLine = false
+    p.wordMotion = .drag
     let loaded = Preferences(defaults: defaults)
+    expect(!loaded.showWordLine && loaded.wordMotion == .drag, "persist caption and transition choices")
     expect(
         loaded.orb == .off && loaded.lyrics == .off && loaded.light == .off,
         "new welcome defaults preserve saved Off choices")

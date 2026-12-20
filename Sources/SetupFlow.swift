@@ -1,59 +1,82 @@
 import SwiftUI
 
-/// Only the selected source can require access. In particular, an idle Music
-/// player is sufficient to verify Automation without starting playback.
+/// The selected player can verify Automation without starting playback.
 struct SetupFlow: View {
     @ObservedObject var p: Preferences
-    let checkMusic: () async throws -> Void
+    let checkMusic: (PlaybackSource) async throws -> Void
     let finish: (PlaybackSource, Bool) -> Void
     @State private var step = Step.customize
-    @State private var beats = false
-    private enum Step { case customize, source, checking, denied, unavailable }
+    private enum Step: Equatable {
+        case customize, source
+        case checking(PlaybackSource, Bool)
+        case failed(PlaybackSource, Bool, Issue)
+    }
+    private enum Issue {
+        case denied, notInstalled, unavailable
+
+        func title(_ player: PlaybackSource) -> String {
+            switch self {
+            case .denied: return "\(player.rawValue) needs Automation"
+            case .notInstalled: return "\(player.rawValue) isn’t installed"
+            case .unavailable: return "\(player.appName) didn’t respond"
+            }
+        }
+
+        func help(_ player: PlaybackSource) -> String {
+            switch self {
+            case .denied:
+                return "To follow songs and control playback, turn on \(player.appName) under Rimlight in System Settings → Privacy & Security → Automation, then retry."
+            case .notInstalled:
+                return "Install the \(player.appName) app on this Mac, open it and sign in. You can also choose a different source."
+            case .unavailable:
+                return "Open \(player.appName) and try again. You don’t need to play a song."
+            }
+        }
+    }
 
     var body: some View {
         Group {
             switch step {
             case .customize, .source:
                 OnboardingView(p: p, startAtSource: step == .source) { source, wantsBeats in
-                    guard source == .apple else {
+                    guard source.isExternal else {
                         finish(source, false)
                         return
                     }
-                    beats = wantsBeats
-                    step = .checking
+                    step = .checking(source, wantsBeats)
                 }
-            case .checking:
+            case .checking(let source, let beats):
                 VStack(spacing: 20) {
                     ProgressView()
-                    Text("Connecting to Apple Music").font(.title.bold())
-                    Text("Allow Rimlight to control Music when macOS asks.").foregroundStyle(.secondary)
+                    Text("Connecting to \(source.rawValue)").font(.title.bold())
+                    Text("Allow Rimlight to control \(source.appName) when macOS asks.")
+                        .foregroundStyle(.secondary)
                 }.task {
                     do {
-                        try await checkMusic()
+                        try await checkMusic(source)
                         guard !Task.isCancelled else { return }
-                        p.musicBlocked = false
-                        finish(.apple, beats)
+                        finish(source, beats)
                     } catch Music.Failure.permission {
-                        p.musicBlocked = true
-                        step = .denied
-                    } catch { step = .unavailable }
+                        guard !Task.isCancelled else { return }
+                        p.setBlocked(true, for: source)
+                        step = .failed(source, beats, .denied)
+                    } catch Music.Failure.notInstalled {
+                        step = .failed(source, beats, .notInstalled)
+                    } catch {
+                        step = .failed(source, beats, .unavailable)
+                    }
                 }
-            case .denied, .unavailable:
+            case .failed(let source, let beats, let issue):
                 VStack(spacing: 20) {
-                    Image(systemName: step == .denied ? "lock.circle" : "music.note")
+                    Image(systemName: issue == .denied ? "lock.circle" : source.symbol)
                         .font(.system(size: 55, weight: .light)).foregroundStyle(.orange)
-                    Text(step == .denied ? "Apple Music needs Automation" : "Music didn’t respond")
-                        .font(.title.bold())
-                    Text(
-                        step == .denied
-                            ? "Rimlight needs access to read the current song and control playback. Turn on Music under Rimlight in System Settings → Privacy & Security → Automation, then retry."
-                            : "Open Music and try again. You don’t need to play a song."
-                    )
-                    .frame(maxWidth: 460).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    Text(issue.title(source)).font(.title.bold())
+                    Text(issue.help(source))
+                        .frame(maxWidth: 460).multilineTextAlignment(.center).foregroundStyle(.secondary)
                     HStack {
                         Button("Choose a different source") { step = .source }
-                        if step == .denied { PrivacyButton(audio: false) }
-                        Button("Retry") { step = .checking }.buttonStyle(.borderedProminent)
+                        if issue == .denied { PrivacyButton(audio: false) }
+                        Button("Retry") { step = .checking(source, beats) }.buttonStyle(.borderedProminent)
                     }.controlSize(.large)
                 }
             }

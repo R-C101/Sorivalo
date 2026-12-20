@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Preview choices locally. Only the final action may ask the app delegate to
-/// connect to Music, request permissions, or open a library.
+/// connect to a player, request permissions, or open a library.
 struct OnboardingView: View {
     static let size = NSSize(width: 740, height: 486)
     private static let peach = SwiftUI.Color(nsColor: rgb(0xffc4a3))
@@ -166,7 +166,7 @@ struct OnboardingView: View {
         Button(action: action) {
             VStack(spacing: 9) {
                 icon().frame(height: 21)
-                Text(title).font(.system(size: 13, weight: .medium))
+                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
             }
             .frame(maxWidth: .infinity).frame(height: 74)
             .background(
@@ -183,10 +183,8 @@ struct OnboardingView: View {
         Text("Where’s your music?").font(.custom("AvenirNext-Bold", size: 27)).accessibilityAddTraits(.isHeader)
         HStack(spacing: 10) {
             ForEach(PlaybackSource.allCases, id: \.self) { option in
-                let title =
-                    option == .apple ? "Apple Music" : option == .local ? "Local library" : "Silent preview"
                 choice(
-                    title, selected: source == option,
+                    option == .local ? "Local library" : option.rawValue, selected: source == option,
                     action: {
                         if source != option { beats = false }
                         source = option
@@ -197,10 +195,12 @@ struct OnboardingView: View {
             }
         }.padding(.vertical, 16)
         switch source {
-        case .apple:
-            note(
-                "Rimlight needs Automation access to read the song and control playback in Music. It sends the title, artist, album and duration to LRCLIB for lyrics."
-            )
+        case .apple, .spotify:
+            if let source {
+                note(
+                    "Allow Automation to read and control playback in the \(source.appName) app on this Mac. Rimlight sends the title, artist, album and duration to LRCLIB for lyrics."
+                )
+            }
             Divider().padding(.vertical, 12)
             Toggle("Use system beats (optional)", isOn: $beats)
                 .toggleStyle(.switch).controlSize(.small).font(.system(size: 14, weight: .medium))
@@ -229,6 +229,7 @@ struct OnboardingView: View {
         guard step == .source else { return "Continue" }
         switch source {
         case .apple: return "Connect Apple Music"
+        case .spotify: return "Connect Spotify"
         case .local: return "Open library"
         case .preview: return "Start silent preview"
         case nil: return "Choose a source"
@@ -257,7 +258,7 @@ struct OnboardingView: View {
             if p.light != lights { p.light = lights }
             if choseOrb { p.chooseOrb(orb) }
             if p.colors != colors { p.colors = colors }
-            finish(source, source == .apple && beats)
+            finish(source, source.isExternal && beats)
         }
     }
 }

@@ -67,7 +67,7 @@ func runLocalIntegrationTests(_ file: URL) async throws {
     }
     let restored = session.frame(at: 0)
     expect(
-        !restored.visualizerOnly && restored.lyrics == .words && restored.orb == .off
+        !restored.visualizerOnly && restored.lyrics == .words && restored.orb == prefs.orb
             && !restored.score.cues.isEmpty,
         "timed import restores the saved listening layout")
     prefs.source = .preview

@@ -108,7 +108,11 @@ private struct SettingsView: View {
             Picker("Source", selection: $p.source) {
                 ForEach(PlaybackSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            if p.transportBlocked { musicPermission }
+            if p.transportBlocked {
+                musicPermission
+            } else if p.source == .spotify {
+                hint("Play a song in the Spotify desktop app on this Mac. Rimlight can’t follow the web player.")
+            }
             HStack {
                 Button("Music library…") { action(.library) }
                 Button("Add music folder…") { action(.addFolders) }
@@ -139,13 +143,13 @@ private struct SettingsView: View {
     }
 
     @ViewBuilder private var musicPermission: some View {
-        Label("Apple Music controls are disabled", systemImage: "lock.fill")
+        Label("\(p.source.rawValue) controls are disabled", systemImage: "lock.fill")
         hint(
-            "Allow Music under Rimlight in Privacy & Security → Automation to follow the current track and control playback. Local music and Preview work without it."
+            "Allow \(p.source.appName) under Rimlight in Privacy & Security → Automation to follow the current track and control playback. Local music and Preview work without it."
         )
         HStack {
             PrivacyButton(audio: false)
-            Button("Retry Music access") { action(.retryMusic) }
+            Button("Retry \(p.source.appName) access") { action(.retryMusic) }
         }
     }
 
@@ -232,7 +236,7 @@ private struct SettingsView: View {
         Section("Online lyrics") {
             Toggle("Search online for missing local lyrics", isOn: $p.onlineLocal)
             hint(
-                "LRCLIB is a lyrics library. Apple Music uses it automatically. Local songs only send title, artist, album and duration when this is on and the artist is known."
+                "For Apple Music and Spotify, Rimlight sends the title, artist, album and duration to LRCLIB to look up lyrics. Local files use this service only when enabled and the artist is known."
             )
             Toggle("Try a second source for word timing", isOn: $p.community)
             hint(
@@ -250,7 +254,7 @@ private struct SettingsView: View {
             .disabled(!p.canStartBeats && !p.audio)
             if p.transportBlocked {
                 musicPermission
-            } else if p.source == .apple && (p.audioBlocked || p.missingSignal) {
+            } else if p.source.isExternal && (p.audioBlocked || p.missingSignal) {
                 hint(
                     p.audioBlocked
                         ? "System beats is disabled because macOS denied audio access. Allow Rimlight in Privacy & Security → Screen & System Audio Recording, then retry. Lyric timing still works."
@@ -264,9 +268,9 @@ private struct SettingsView: View {
             Text(
                 p.source == .local
                     ? "Local files drive the visuals directly. System audio capture is off."
-                    : p.source == .apple
+                    : p.source.isExternal
                         ? "Uses system audio permission to hear all Mac output for beat detection. No microphone or audio files are recorded. Off uses lyric timing. Capture starts off each launch."
-                        : "Switch to Apple Music in General to use system beats. Preview uses a simulated rhythm."
+                        : "Choose Apple Music or Spotify in General to use system beats. Preview uses a simulated rhythm."
             )
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             SensitivityControl(value: $p.sensitivity)

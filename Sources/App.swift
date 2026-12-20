@@ -139,9 +139,13 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let hosting = NSHostingView(
             rootView: SetupFlow(
                 p: defaults,
-                checkMusic: { [session] in try await session.checkMusicAccess() },
+                checkMusic: { [session] source in try await session.checkMusicAccess(for: source) },
                 finish: { [weak self] source, beats in
                     guard let self else { return }
+                    // A denied Automation check stops polling. Re-selecting
+                    // that same player after granting access needs a restart.
+                    let resumePolling = source == self.defaults.source && self.defaults.transportBlocked
+                    if source.isExternal { self.defaults.setBlocked(false, for: source) }
                     self.defaults.setupComplete = true
                     self.defaults.source = source
                     self.setupWindow?.orderOut(nil)
@@ -150,9 +154,10 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         self.startListening()
                     } else {
                         self.defaults.changed?()
+                        if resumePolling { self.session.reload() }
                         if source == .local { self.showLibrary() } else { self.showWindow() }
                     }
-                    if source == .apple && self.defaults.audio != beats {
+                    if source.isExternal && self.defaults.audio != beats {
                         self.session.toggleAudio(retry: true)
                     }
                 }))
@@ -204,15 +209,23 @@ final class Rimlight: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .setup: showSetup(firstLaunch: false)
         case .retryAudio: session.toggleAudio(retry: true)
         case .retryMusic:
+            let source = defaults.source
+            guard source.isExternal else { return }
             Task {
                 do {
-                    try await session.checkMusicAccess()
-                    defaults.musicBlocked = false
-                    if defaults.source == .apple { session.reload() }
-                } catch {
+                    try await session.checkMusicAccess(for: source)
+                    defaults.setBlocked(false, for: source)
+                    if defaults.source == source { session.reload() }
+                } catch Music.Failure.notInstalled {
+                    guard defaults.source == source else { return }
                     session.onError?(
-                        "Music access is unavailable",
-                        "Open Music and check Rimlight in Privacy & Security → Automation.")
+                        "\(source.rawValue) isn’t installed",
+                        "Install the \(source.appName) app on this Mac and try again.")
+                } catch {
+                    guard defaults.source == source else { return }
+                    session.onError?(
+                        "\(source.rawValue) access is unavailable",
+                        "Open \(source.appName) and check Rimlight in Privacy & Security → Automation.")
                 }
             }
         case .visualSettings: settings.show(defaults, visuals: true) { [weak self] in self?.run($0) }

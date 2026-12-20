@@ -1,5 +1,4 @@
 import AppKit
-import ImageIO
 import OSAKit
 import QuartzCore
 
@@ -11,7 +10,7 @@ struct Track: Equatable, Sendable {
     static let sample = Track(name: "Afterglow", artist: "Low Orbit", album: "Horizon", duration: 20)
 }
 
-/// Music can wait on Apple Events or an Automation prompt for several seconds.
+/// A player can wait on Apple Events or an Automation prompt for several seconds.
 /// A dedicated serial executor keeps that work off AppKit's main thread and
 /// prevents two operations from using the same AppleScript instance at once.
 actor Music {
@@ -24,6 +23,7 @@ actor Music {
 
     enum Failure: Error {
         case idle
+        case notInstalled
         case permission
         case unavailable(Int, String)
     }
@@ -33,16 +33,7 @@ actor Music {
         case playPause = "playpause"
         case next = "next track"
 
-        var source: String {
-            """
-            tell application "Music"
-                with timeout of 2 seconds
-                    \(rawValue)
-                    return true
-                end timeout
-            end tell
-            """
-        }
+        var source: String { Script.transport(self).source(for: .apple) }
     }
 
     private let queue = DispatchSerialQueue(label: "Rimlight.Music", qos: .userInitiated)
@@ -52,8 +43,7 @@ actor Music {
     private var scripts: [String: OSAScript] = [:]
 
     init() {
-        // Create the engine when the app creates its controller. Compiling
-        // scripts or contacting Music waits until the user enables live mode.
+        // Only compile the selected player's scripts after the user chooses it.
         if let appleScript = OSALanguage(forName: "AppleScript"), appleScript.isThreadSafe {
             language = OSALanguageInstance(language: appleScript)
         } else {
@@ -61,62 +51,75 @@ actor Music {
         }
     }
 
-    private static let accessSource = """
-        tell application "Music"
-            with timeout of 5 seconds
-                return player state
-            end timeout
-        end tell
-        """
-
-    static var accessCheck: NSAppleScript? { NSAppleScript(source: accessSource) }
-
-    func checkAutomation() throws {
-        _ = try execute(Self.accessSource)
+    func checkAutomation(for source: PlaybackSource) throws {
+        _ = try execute(.access, for: source)
     }
 
-    func read() throws -> Snapshot {
-        let result = try execute(Self.querySource)
-        return try Self.snapshot(from: result, at: CACurrentMediaTime())
+    func read(for source: PlaybackSource) throws -> Snapshot {
+        let result = try execute(.query, for: source)
+        return try Self.snapshot(from: result, at: CACurrentMediaTime(), source: source)
     }
 
-    func perform(_ action: Action) throws {
-        _ = try execute(action.source)
+    func perform(_ action: Action, for source: PlaybackSource) throws {
+        _ = try execute(.transport(action), for: source)
     }
 
-    func artworkData() -> Data? {
-        try? execute(Self.artworkSource).data
+    func artworkData(for source: PlaybackSource) async -> Data? {
+        guard let result = try? execute(.cover, for: source) else { return nil }
+        if source == .apple { return result.data }
+        guard let value = result.stringValue, let url = URL(string: value), SpotifyCover.allows(url)
+        else { return nil }
+        // Awaiting the CDN leaves the actor free to poll and handle transport.
+        let request = URLRequest(url: url, timeoutInterval: 5)
+        guard let (data, response) = try? await SpotifyCover.session.data(for: request),
+            !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200,
+            data.count <= 32_000_000
+        else { return nil }
+        return data
     }
 
-    private func execute(_ source: String) throws -> NSAppleEventDescriptor {
+    private func execute(_ command: Script, for player: PlaybackSource) throws -> NSAppleEventDescriptor {
         try Task.checkCancellation()
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Music").isEmpty
-        else { throw Failure.idle }
+        guard let id = player.bundleID else { throw Failure.idle }
+        // Resolving an absent dictionary can open an app chooser. Never compile
+        // or send events to a player that's missing or has been closed.
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else {
+            if NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) == nil {
+                throw Failure.notInstalled
+            }
+            throw Failure.idle
+        }
         guard let language else {
             throw Failure.unavailable(-1, "AppleScript is unavailable")
         }
 
+        let source = command.source(for: player)
         let script =
             scripts[source] ?? OSAScript(source: source, from: nil, languageInstance: language, using: [])
         var error: NSDictionary?
         guard let result = script.executeAndReturnError(&error) else {
             let code = error?[OSAScriptErrorNumber] as? Int ?? 0
             if code == -1743 { throw Failure.permission }
+            if code == -1728 || code == -600 { throw Failure.idle }
             let message =
                 error?[OSAScriptErrorBriefMessage] as? String
                 ?? error?[OSAScriptErrorMessage] as? String
-                ?? "Music did not respond"
+                ?? "\(player.appName) did not respond"
             throw Failure.unavailable(code, message)
         }
         scripts[source] = script
         return result
     }
 
-    static func snapshot(from reply: NSAppleEventDescriptor, at sampledAt: CFTimeInterval) throws -> Snapshot {
+    static func snapshot(
+        from reply: NSAppleEventDescriptor, at sampledAt: CFTimeInterval, source: PlaybackSource = .apple
+    ) throws -> Snapshot {
         guard reply.numberOfItems == 6,
             let title = reply.atIndex(1)?.stringValue, !title.isEmpty
         else { throw Failure.idle }
-        let duration = reply.atIndex(4)?.doubleValue ?? 0
+        // Spotify returns duration in milliseconds despite its dictionary's
+        // description. Its player position and both Music fields use seconds.
+        let duration = (reply.atIndex(4)?.doubleValue ?? 0) / (source == .spotify ? 1000 : 1)
         let position = reply.atIndex(5)?.doubleValue ?? 0
         let track = Track(
             name: title,
@@ -130,43 +133,88 @@ actor Music {
             sampledAt: sampledAt)
     }
 
-    // Use the Music dictionary's named properties in the logged-in session.
-    // Cloud tracks may not have a resolvable library ID. A missing album,
-    // artist, or duration must not discard a valid playback position.
-    private static let querySource = """
-        tell application "Music"
-            with timeout of 3 seconds
-                set playbackState to get player state
-                if playbackState is stopped then return {}
-                set songTitle to get name of current track
-                set songArtist to ""
-                set albumTitle to ""
-                set songLength to 0
-                try
-                    set songArtist to get artist of current track
-                end try
-                try
-                    set albumTitle to get album of current track
-                end try
-                try
-                    set songLength to get duration of current track
-                end try
-                set playhead to get player position
-                return {songTitle, songArtist, albumTitle, songLength, playhead, (playbackState is playing)}
-            end timeout
-        end tell
-        """
+    private enum Script {
+        case query, cover, access
+        case transport(Action)
 
-    private static let artworkSource = """
-        tell application "Music"
-            with timeout of 2 seconds
-                return raw data of artwork 1 of current track
-            end timeout
-        end tell
-        """
+        func source(for player: PlaybackSource) -> String {
+            guard let id = player.bundleID else { return "" }
+            let timeout: Int
+            let body: String
+            switch self {
+            case .access:
+                timeout = 5
+                body = "return player state"
+            case .transport(let action):
+                timeout = 2
+                body = action.rawValue + "\nreturn true"
+            case .cover:
+                timeout = 2
+                body =
+                    player == .spotify
+                    ? "return artwork url of current track"
+                    : "return raw data of artwork 1 of current track"
+            case .query:
+                timeout = 3
+                // The two dictionaries share these property names. A cloud
+                // track may lack an ID, album or artist while it loads.
+                body = """
+                    set playbackState to get player state
+                    if playbackState is stopped then return {}
+                    set songTitle to get name of current track
+                    if songTitle is missing value then return {}
+                    set songArtist to ""
+                    set albumTitle to ""
+                    set songLength to 0
+                    try
+                        set songArtist to get artist of current track
+                    end try
+                    try
+                        set albumTitle to get album of current track
+                    end try
+                    try
+                        set songLength to get duration of current track
+                    end try
+                    set playhead to get player position
+                    return {songTitle, songArtist, albumTitle, songLength, playhead, (playbackState is playing)}
+                    """
+            }
+            return """
+                tell application id "\(id)"
+                    with timeout of \(timeout) seconds
+                        \(body)
+                    end timeout
+                end tell
+                """
+        }
+    }
 
-    // Diagnostic scripts for the command-line compile check. They are never
-    // used to poll the player or shared with the background executor.
-    static var query: NSAppleScript? { NSAppleScript(source: querySource) }
-    static var cover: NSAppleScript? { NSAppleScript(source: artworkSource) }
+    // Compile-only diagnostics are never shared with the background executor.
+    static var query: NSAppleScript? { NSAppleScript(source: Script.query.source(for: .apple)) }
+    static var cover: NSAppleScript? { NSAppleScript(source: Script.cover.source(for: .apple)) }
+    static var accessCheck: NSAppleScript? { NSAppleScript(source: Script.access.source(for: .apple)) }
+    static var spotifyScripts: [NSAppleScript?] {
+        let commands: [Script] = [.query, .cover, .access] + Action.allCases.map { .transport($0) }
+        return commands.map { NSAppleScript(source: $0.source(for: .spotify)) }
+    }
+}
+
+/// Spotify supplies a remote image location. Keep requests, including redirects,
+/// on Spotify's HTTPS image hosts without using the user's browser session.
+final class SpotifyCover: NSObject, URLSessionTaskDelegate {
+    static let session = URLSession(configuration: .ephemeral, delegate: SpotifyCover(), delegateQueue: nil)
+
+    static func allows(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
+            url.user == nil, url.password == nil, url.port == nil || url.port == 443
+        else { return false }
+        return host == "i.scdn.co" || host.hasSuffix(".spotifycdn.com")
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(request.url.map(Self.allows) == true ? request : nil)
+    }
 }

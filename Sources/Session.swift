@@ -87,8 +87,9 @@ final class ListeningSession {
             clock.set(0, at: now, running: p.source == .preview, reset: true)
             p.playing = p.source == .preview
             switch p.source {
-            case .apple:
-                waiting("Connecting to Music…")
+            case .apple, .spotify:
+                failures = 0
+                waiting("Connecting to \(p.source.rawValue)…")
                 startPolling()
             case .local:
                 original = Score()
@@ -96,7 +97,7 @@ final class ListeningSession {
             case .preview: original = demo
             }
         } else if let current {
-            if p.source == .apple {
+            if p.source.isExternal {
                 if newProvider { fetch(current) }
                 if state.resolution != p.resolution { loadCover(current) }
             } else if p.source == .local
@@ -150,24 +151,24 @@ final class ListeningSession {
         current = nil
         clock.set(0, at: now, running: false, reset: true)
         preferences.playing = false
-        state.track = Track(name: "Rimlight", artist: "Apple Music", album: "", duration: 0)
-        state.source = "Apple Music"
+        state.track = Track(name: "Rimlight", artist: preferences.source.rawValue, album: "", duration: 0)
+        state.source = preferences.source.rawValue
         state.message = message
         if !original.cues.isEmpty || !original.plain.isEmpty { display(Score()) }
     }
 
-    func checkMusicAccess() async throws {
+    func checkMusicAccess(for player: PlaybackSource) async throws {
         let workspace = NSWorkspace.shared
-        let identifier = "com.apple.Music"
+        guard let identifier = player.bundleID else { return }
         if NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty {
             guard let url = workspace.urlForApplication(withBundleIdentifier: identifier) else {
-                throw Music.Failure.idle
+                throw Music.Failure.notInstalled
             }
             let config = NSWorkspace.OpenConfiguration()
             config.activates = false
             _ = try await workspace.openApplication(at: url, configuration: config)
         }
-        try await music.checkAutomation()
+        try await music.checkAutomation(for: player)
     }
 
     func reload() {
@@ -176,7 +177,7 @@ final class ListeningSession {
             loadFileMetadata()
             return
         }
-        guard preferences.source == .apple else { return }
+        guard preferences.source.isExternal else { return }
         if let current {
             fetch(current)
             loadCover(current)
@@ -187,14 +188,15 @@ final class ListeningSession {
     private func startPolling() {
         guard transportTask == nil else { return }
         polling?.cancel()
+        let player = preferences.source
         polling = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
                 var interval = 0.45
                 do {
-                    let snapshot = try await self.music.read()
+                    let snapshot = try await self.music.read(for: player)
                     guard !Task.isCancelled else { return }
-                    if self.preferences.musicBlocked { self.preferences.musicBlocked = false }
+                    self.preferences.setBlocked(false, for: player)
                     self.receive(snapshot)
                     self.failures = 0
                 } catch {
@@ -202,18 +204,21 @@ final class ListeningSession {
                     self.failures += 1
                     interval = 1.25
                     if case Music.Failure.permission = error {
-                        self.preferences.musicBlocked = true
+                        self.preferences.setBlocked(true, for: player)
                         self.stopAudio()
-                        self.waiting("Allow Music in Automation settings")
+                        self.waiting("Allow \(player.appName) in Automation settings")
                         return
                     }
                     if self.current == nil || self.failures >= 3 {
                         switch error {
-                        case Music.Failure.idle: self.waiting("Play a song in Music")
+                        case Music.Failure.notInstalled:
+                            self.waiting("Install the \(player.appName) app to connect")
+                            interval = 5
+                        case Music.Failure.idle: self.waiting("Play a song in \(player.appName)")
                         case Music.Failure.unavailable(let code, let reason):
                             self.waiting(String(reason.prefix(72)))
-                            self.state.source = "Music error \(code)"
-                        default: self.waiting("Couldn’t read Music · ⌘R to retry")
+                            self.state.source = "\(player.appName) error \(code)"
+                        default: self.waiting("Couldn’t read \(player.appName) · ⌘R to retry")
                         }
                     }
                 }
@@ -240,9 +245,9 @@ final class ListeningSession {
     }
 
     private func fetch(_ track: Track) {
-        guard preferences.source == .apple || (preferences.source == .local && onlineLocal) else { return }
+        guard preferences.source.isExternal || (preferences.source == .local && onlineLocal) else { return }
         lookup?.cancel()
-        state.message = preferences.source == .apple && state.score.cues.isEmpty ? "Looking up lyrics…" : ""
+        state.message = preferences.source.isExternal && state.score.cues.isEmpty ? "Looking up lyrics…" : ""
         lookup = Task { [weak self, community] in
             do {
                 let score = try await Lyrics.fetch(track, useAMLL: community)
@@ -271,11 +276,12 @@ final class ListeningSession {
     private func loadCover(_ track: Track) {
         cover?.cancel()
         let limit = preferences.resolution.coverLimit
+        let player = preferences.source
         cover = Task { [weak self, music] in
             for attempt in 0..<3 {
                 if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
                 guard !Task.isCancelled else { return }
-                if let data = await music.artworkData(), !Task.isCancelled,
+                if let data = await music.artworkData(for: player), !Task.isCancelled,
                     let sleeve = await Task.detached(
                         priority: .userInitiated,
                         operation: {
@@ -293,7 +299,9 @@ final class ListeningSession {
 
     func importLyrics(_ url: URL) {
         guard let track = current else {
-            onError?("Choose a song first", "Open a local file or play the matching song in Music first.")
+            onError?(
+                "Choose a song first",
+                "Open a local file or play the matching song in Apple Music or Spotify first.")
             return
         }
         lookup?.cancel()
@@ -342,14 +350,15 @@ final class ListeningSession {
         let revision = transportRevision
         let previous = transportTask
         let generation = sourceRevision
+        let player = preferences.source
         let action: Music.Action = direction == 0 ? .playPause : direction < 0 ? .previous : .next
         transportTask = Task { [weak self] in
             await previous?.value
             guard let self, !Task.isCancelled, self.sourceRevision == generation,
-                self.preferences.source == .apple
+                self.preferences.source == player
             else { return }
             do {
-                try await self.music.perform(action)
+                try await self.music.perform(action, for: player)
             } catch {
                 guard self.transportRevision == revision else { return }
                 if direction == 0, self.current != nil {
@@ -358,7 +367,8 @@ final class ListeningSession {
                 }
                 self.onError?(
                     "Playback unavailable",
-                    "Open Music and allow Rimlight in System Settings → Privacy & Security → Automation.")
+                    "Open \(player.appName) and allow Rimlight in System Settings → Privacy & Security → Automation."
+                )
             }
             guard self.transportRevision == revision else { return }
             self.transportTask = nil
@@ -419,11 +429,12 @@ final class ListeningSession {
             updateFilePlayback()
         } else {
             state.position =
-                p.source == .apple ? clock.value(t) : clock.value(t).truncatingRemainder(dividingBy: 20)
+                p.source.isExternal ? clock.value(t) : clock.value(t).truncatingRemainder(dividingBy: 20)
         }
         let playing = local ? player.playing : clock.advancing(at: t)
-        if p.source == .apple, current != nil {
-            state.source = playing ? "Apple Music" : clock.playing ? "Apple Music loading…" : "Apple Music paused"
+        if p.source.isExternal, current != nil {
+            let name = p.source.rawValue
+            state.source = playing ? name : name + (clock.playing ? " loading…" : " paused")
         }
         state.offset = p.offset - (p.source == .preview ? 0 : p.delay)
         let sample = local ? player.reading : (p.audio ? tap.reading : OutputTap.Reading())
@@ -449,7 +460,7 @@ final class ListeningSession {
             response = sample.rhythm.response(at: t, decay: p.decay.rate)
         } else {
             let elapsed =
-                p.source == .apple
+                p.source.isExternal
                 ? state.position + state.offset - (state.cue?.start ?? -100)
                 : state.position.truncatingRemainder(dividingBy: 0.5)
             response = exp(-max(0, elapsed) * p.decay.rate)

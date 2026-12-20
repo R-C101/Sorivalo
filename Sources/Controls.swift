@@ -76,7 +76,9 @@ struct ControlBar: View {
             if p.source == .local { FileScrubber(queue: p.queue, action: action) }
             HStack(spacing: 16) {
                 Menu {
-                    Button("Apple Music") { p.source = .apple }
+                    ForEach(PlaybackSource.allCases.filter(\.isExternal), id: \.self) { source in
+                        Button(source.rawValue) { p.source = source }
+                    }
                     Button("Music library…") { action(.library) }
                     Button("Add music folder…") { action(.addFolders) }
                     Button("Open audio files…") { action(.openAudio) }
@@ -228,7 +230,7 @@ private struct Studio: View {
                         ? "Following local audio"
                         : p.audio
                             ? "Using system audio"
-                            : p.source == .apple ? "Following lyric cues" : "Simulated beats"
+                            : p.source.isExternal ? "Following lyric cues" : "Simulated beats"
                 )
                 .foregroundStyle(.secondary)
             case .orb:
