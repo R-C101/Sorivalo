@@ -80,7 +80,7 @@ final class LaunchTitle: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let c = NSGraphicsContext.current?.cgContext else { return }
-        Self.paint(c, in: bounds, time: reduced ? 0.64 : time, overlay: overlay)
+        Self.paint(c, in: bounds, time: reduced ? 1.08 : time, overlay: overlay)
     }
 
     static func paint(_ c: CGContext, in rect: CGRect, time: Double, overlay: Bool = false) {
@@ -145,14 +145,26 @@ final class LaunchTitle: NSView {
             c.restoreGState()
         }
         c.setBlendMode(.normal)
+        // The bass belongs to the mark alone. Unfold the name on the second note.
+        let phase = min(1, max(0, (time - LaunchCue.answer) / 0.54))
+        let unfold = phase * phase * (3 - 2 * phase)
         let font = NSFont(name: "AvenirNext-Bold", size: 88) ?? NSFont.boldSystemFont(ofSize: 88)
         let title = NSAttributedString(
             string: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Sorivalo",
             attributes: [
-                .font: font, .kern: -2.4 + 7 * (1 - attack),
+                .font: font, .kern: -2.4,
                 .foregroundColor: Color.white,
             ])
-        c.setAlpha(0.30 + 0.70 * attack)
-        title.draw(at: CGPoint(x: -title.size().width / 2, y: -32 + 7 * bass))
+        let size = 86 + (1 - unfold) * (20 + 24 * bass)
+        let gap = 21.0
+        let widthToReveal = title.size().width * unfold
+        let x = -(widthToReveal + gap * unfold) / 2
+        let y = 28.0 + 6 * bass
+        GrooveMark.draw(in: c, center: CGPoint(x: x, y: y), size: size)
+        guard unfold > 0 else { return }
+        let leading = x + size / 2 + gap
+        c.clip(to: CGRect(x: leading, y: y - 80, width: widthToReveal + 2, height: 160))
+        c.setAlpha(min(1, unfold * 3))
+        title.draw(at: CGPoint(x: leading - 16 * (1 - unfold), y: y - 63))
     }
 }

@@ -243,16 +243,9 @@ func writeIcon() throws {
                 let tile = CGRect(x: 92, y: 92, width: 840, height: 840)
                 c.addPath(CGPath(roundedRect: tile, cornerWidth: 190, cornerHeight: 190, transform: nil))
                 c.clip()
-                c.draw(Artwork.landscape, in: tile)
-                c.setStrokeColor(rgb(0xfff8dc).cgColor)
-                c.setLineCap(.round)
-                c.setLineWidth(31)
-                for (i, h) in [28.0, 60, 114, 80, 40].enumerated() {
-                    let x = 512.0 + Double(i - 2) * 64
-                    c.move(to: CGPoint(x: x, y: 314 - h))
-                    c.addLine(to: CGPoint(x: x, y: 314 + h))
-                    c.strokePath()
-                }
+                c.setFillColor(rgb(0x0e0918).cgColor)
+                c.fill(tile)
+                GrooveMark.draw(in: c, center: CGPoint(x: 512, y: 512), size: 580)
             }
             let png = NSBitmapImageRep(cgImage: icon).representation(using: .png, properties: [:])!
             chunks.append(chunk(tags[index][density - 1], png))

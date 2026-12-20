@@ -11,6 +11,35 @@ func testLaunchCue() throws {
     expect(
         samples.first == 0 && samples.last == 0 && samples.max()! < 0.75, "launch cue fades without clipping")
     expect(LaunchCue.bass(0.13) > 0.8 && LaunchCue.shimmer(0.46) > 0.8, "title follows both attacks")
+    // Sample only the title band, above the traveling waveform.
+    func titlePixels(at time: Double) -> (markX: Int?, letters: Int) {
+        let image = bitmap(550, 325) { c in
+            LaunchTitle.paint(c, in: CGRect(x: 0, y: 0, width: 550, height: 325), time: time)
+        }
+        let pixels = image.dataProvider!.data! as Data
+        var markX: Int?
+        var letters = 0
+        for y in stride(from: 133, through: 164, by: 3) {
+            for x in stride(from: 125, through: 425, by: 3) {
+                let i = y * image.bytesPerRow + x * 4
+                if pixels[i] > 240 && pixels[i + 1] < 175 && pixels[i + 2] < 104 {
+                    markX = min(markX ?? x, x)
+                }
+                if pixels[i] > 240 && pixels[i + 1] > 240 && pixels[i + 2] > 240 {
+                    letters += 1
+                }
+            }
+        }
+        return (markX, letters)
+    }
+    let opening = titlePixels(at: 0.3)
+    let settled = titlePixels(at: 1.08)
+    expect(
+        (240...260).contains(opening.markX ?? 0) && opening.letters == 0,
+        "groove opens alone at center")
+    expect(
+        (145...185).contains(settled.markX ?? 0) && settled.letters > 60,
+        "groove moves left to reveal name")
     let suite = "LaunchTest-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
