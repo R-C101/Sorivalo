@@ -22,6 +22,8 @@ final class LocalPlayer {
     private var file: AVAudioFile?
     private var graph: Graph?
     private var generation: UInt = 0
+    // Non-nil only while a paused segment is still scheduled on the node.
+    private var pendingSuspend: Task<Void, Never>?
     private var startFrame: AVAudioFramePosition = 0
     private var cursor: AVAudioFramePosition = 0
     private let tuning = OSAllocatedUnfairLock(initialState: Reactivity())
@@ -82,6 +84,18 @@ final class LocalPlayer {
     func play() throws {
         guard !playing else { return }
         guard let file else { throw Failure.noFile }
+        if pendingSuspend != nil {
+            cancelSuspend()
+            if let graph, graph.engine.isRunning {
+                // Preserve startFrame and the original completion callback.
+                graph.node.play()
+                playing = true
+                return
+            }
+            // The output changed before its configuration notification arrived.
+            generation &+= 1
+            graph = nil
+        }
         if cursor >= file.length { cursor = 0 }
         ended = false
         do {
@@ -123,14 +137,30 @@ final class LocalPlayer {
     func pause() {
         guard playing else { return }
         _ = position
-        suspend()
+        // Near EOF the final samples may already be in the device's buffer.
+        // Invalidate that completion now and resume from the audible cursor.
+        guard let file, let graph, graph.engine.isRunning,
+            Double(file.length - cursor) / file.processingFormat.sampleRate > graph.latency + 0.25
+        else {
+            suspend()
+            return
+        }
+        graph.node.pause()
+        playing = false
+        // A quick resume skips device startup, decoding setup and tap installation.
+        // Release the analyzer and pause the engine if the user stays away.
+        pendingSuspend = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            self?.suspend()
+        }
     }
 
     func seek(to seconds: Double) throws {
         guard let file else { throw Failure.noFile }
         guard seconds.isFinite else { return }
         let resume = playing
-        if resume { suspend() }
+        if resume || pendingSuspend != nil { suspend() }
         let frames = max(0, seconds) * file.processingFormat.sampleRate
         cursor = frames >= Double(file.length) ? file.length : AVAudioFramePosition(frames.rounded())
         ended = cursor >= file.length
@@ -138,6 +168,7 @@ final class LocalPlayer {
     }
 
     func stop() {
+        cancelSuspend()
         generation &+= 1
         playing = false
         ended = false
@@ -147,14 +178,27 @@ final class LocalPlayer {
         startFrame = 0
     }
 
+    private func cancelSuspend() {
+        pendingSuspend?.cancel()
+        pendingSuspend = nil
+    }
+
     private func suspend() {
+        cancelSuspend()
         generation &+= 1
         playing = false
         graph?.suspend()
     }
 
     private func finish(_ token: UInt) {
-        guard generation == token, playing, let file, graph?.engine.isRunning == true else { return }
+        guard generation == token else { return }
+        // A completion queued before pause must never advance the queue or
+        // leave a drained segment available to the fast resume path.
+        if pendingSuspend != nil {
+            suspend()
+            return
+        }
+        guard playing, let file, graph?.engine.isRunning == true else { return }
         suspend()
         cursor = file.length
         ended = true
@@ -185,7 +229,8 @@ final class LocalPlayer {
                         !graph.engine.isRunning
                     else { return }
                     let interrupted = self.playing
-                    self.pause()
+                    _ = self.position
+                    self.suspend()
                     // A headphone disconnect must not redirect music to the
                     // speakers without a new Play action.
                     self.graph = nil

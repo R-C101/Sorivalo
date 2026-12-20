@@ -31,8 +31,17 @@ extension Stage {
             let height = controls && side == 0 ? min(23, 44 * unit) : (horizontal ? 42 : 56) * unit
             c.translateBy(x: (side == 1 || side == 2) ? w : 0, y: side > 1 ? h : 0)
             c.rotate(by: Double(side) * .pi / 2)
+            // Each border layer has its own clip. Only visit the panes
+            // that can intersect it, plus a neighbor for the shared hinge.
+            let clip = c.boundingBoxOfClipPath.insetBy(dx: -3 * unit, dy: -3 * unit)
+            guard clip.intersects(CGRect(x: 0, y: 0, width: span, height: height)) else {
+                c.restoreGState()
+                continue
+            }
+            let first = max(0, Int(floor(clip.minX / step)) - 1)
+            let limit = min(count, Int(ceil(clip.maxX / step)) + 1)
             var last = CGPoint.zero
-            for i in 0..<count {
+            for i in first..<limit {
                 let u = Double(i + 1) / Double(count)
                 let bandIndex = horizontal ? abs(31 - i * 2) : (i * 2 + side) % 32
                 let note = band(bandIndex)

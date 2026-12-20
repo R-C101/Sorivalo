@@ -74,6 +74,9 @@ struct Score {
 struct PlaybackClock {
     var position = 0.0, sampled = 0.0, playing = false
     func value(_ now: Double) -> Double { position + (playing ? max(0, now - sampled) : 0) }
+    mutating func toggle(at time: Double) {
+        set(value(time), at: time, running: !playing, reset: true)
+    }
     mutating func set(_ seconds: Double, at now: Double, running: Bool, reset: Bool) {
         let error = seconds - value(now)
         position = reset || !running || !playing || abs(error) > 0.18 ? seconds : value(now) + 0.3 * error

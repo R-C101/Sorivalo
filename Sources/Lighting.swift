@@ -67,6 +67,7 @@ extension Stage {
             c.drawRadialGradient(
                 g, startCenter: at, startRadius: 0, endCenter: at, endRadius: radius, options: [])
         }
+        let clip = c.boundingBoxOfClipPath
         c.setAlpha(f.brightness)
         switch f.light {
         case .pulse, .steady:
@@ -103,6 +104,8 @@ extension Stage {
             }
         case .wave:
             for side in [0, 1] {
+                let margin = 46 * unit + 3
+                if side == 0 ? clip.minY > margin : clip.maxY < h - margin { continue }
                 for k in 0..<3 {
                     let path = CGMutablePath()
                     for n in 0...256 {
@@ -153,6 +156,7 @@ extension Stage {
                 let radius = (0.6 + level(i % 32) * 3.5 + 2.2 * hit) * unit
                 let px = p.x + (w * 0.5 - p.x) * d * 0.17
                 let py = p.y + (h * 0.5 - p.y) * d * 0.17
+                guard clip.insetBy(dx: -radius, dy: -radius).contains(CGPoint(x: px, y: py)) else { continue }
                 c.setFillColor(tint((sin(x) + 1) * 0.5).withAlphaComponent(1 - d).cgColor)
                 c.fillEllipse(in: CGRect(x: px - radius, y: py - radius, width: 2 * radius, height: 2 * radius))
             }

@@ -8,6 +8,9 @@ final class ListeningSession {
     private let music = Music()
     private let tap = OutputTap()
     private var audioGeneration = 0
+    private var transportTask: Task<Void, Never>?
+    private var transportRevision = 0
+    private var sourceRevision = 0
     private var polling: Task<Void, Never>?
     private var lookup: Task<Void, Never>?
     private var cover: Task<Void, Never>?
@@ -46,6 +49,10 @@ final class ListeningSession {
 
     func updateMotion() { motionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     func stop() {
+        transportRevision &+= 1
+        sourceRevision &+= 1
+        transportTask?.cancel()
+        transportTask = nil
         polling?.cancel()
         lookup?.cancel()
         cover?.cancel()
@@ -142,6 +149,7 @@ final class ListeningSession {
     }
 
     private func startPolling() {
+        guard transportTask == nil else { return }
         polling?.cancel()
         polling = Task { [weak self] in
             while !Task.isCancelled {
@@ -224,8 +232,14 @@ final class ListeningSession {
             for attempt in 0..<3 {
                 if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
                 guard !Task.isCancelled else { return }
-                if let image = await music.artwork(maxPixels: limit) {
-                    let sleeve = await Task.detached(priority: .userInitiated) { Sleeve(image) }.value
+                if let data = await music.artworkData(), !Task.isCancelled,
+                    let sleeve = await Task.detached(
+                        priority: .userInitiated,
+                        operation: {
+                            Artwork.decode(data, maxPixels: limit).map(Sleeve.init)
+                        }
+                    ).value
+                {
                     guard let self, !Task.isCancelled, self.current == track else { return }
                     self.onSleeve?(sleeve)
                     return
@@ -273,15 +287,40 @@ final class ListeningSession {
             preferences.playing = clock.playing
             return
         }
-        Task {
+        // Show the requested state on this event, even when Music is still
+        // answering an earlier poll. Preserve the order of rapid button taps.
+        polling?.cancel()
+        if direction == 0, current != nil {
+            clock.toggle(at: now)
+            preferences.playing = clock.playing
+            state.source = clock.playing ? "Apple Music" : "Apple Music paused"
+        }
+        transportRevision &+= 1
+        let revision = transportRevision
+        let previous = transportTask
+        let generation = sourceRevision
+        let action: Music.Action = direction == 0 ? .playPause : direction < 0 ? .previous : .next
+        transportTask = Task { [weak self] in
+            await previous?.value
+            guard let self, !Task.isCancelled, self.sourceRevision == generation,
+                self.preferences.source == .apple
+            else { return }
             do {
-                try await music.perform(direction == 0 ? .playPause : direction < 0 ? .previous : .next)
-                if preferences.source == .apple { startPolling() }
+                try await self.music.perform(action)
             } catch {
-                onError?(
+                guard self.transportRevision == revision else { return }
+                if direction == 0, self.current != nil {
+                    self.clock.toggle(at: self.now)
+                    self.preferences.playing = self.clock.playing
+                    self.state.source = self.clock.playing ? "Apple Music" : "Apple Music paused"
+                }
+                self.onError?(
                     "Playback unavailable",
                     "Open Music and allow Rimlight in System Settings → Privacy & Security → Automation.")
             }
+            guard self.transportRevision == revision else { return }
+            self.transportTask = nil
+            self.startPolling()
         }
     }
 

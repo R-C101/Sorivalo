@@ -85,15 +85,48 @@
             let held = player.position
             try await Task.sleep(for: .milliseconds(40))
             try check(
-                !player.playing && !player.ended && player.position == held, "pause invalidates old completion")
+                !player.playing && !player.ended && player.position == held && engine.isRunning,
+                "short pause holds position and keeps the engine ready")
+            try player.play()
+            for _ in 0..<6 {
+                player.pause()
+                try player.play()
+            }
+            _ = try await render(8)
+            try check(
+                player.playing && abs(player.position - held - 8.0 * 1024 / 48000) < 0.08,
+                "rapid pause and resume preserve the playback timeline")
+            player.pause()
+            try player.seek(to: duration / 4)
+            try check(
+                !player.playing && !engine.isRunning && abs(player.position - duration / 4) < 0.001,
+                "seeking during a short pause discards the old segment")
             try player.play()
             _ = try await render(8)
-            try check(player.position > held + 0.08, "resume from held position")
+            try check(
+                abs(player.position - duration / 4 - 8.0 * 1024 / 48000) < 0.08,
+                "resume follows the seek made during pause")
+            player.pause()
+            let resting = player.position
+            try await Task.sleep(for: .milliseconds(1700))
+            try check(
+                !engine.isRunning && !player.playing && player.position == resting && player.reading.signal < 0,
+                "idle pause suspends the engine and releases the analyzer")
+            try player.play()
+            _ = try await render(8)
+            try check(player.position > resting + 0.08, "resume after an idle pause")
             try player.seek(to: duration / 3)
             _ = try await render(8)
             try check(
                 abs(player.position - duration / 3 - 8.0 * 1024 / 48000) < 0.08, "live seek and reschedule")
             try player.seek(to: duration - 0.25)
+            _ = try await render(3)
+            player.pause()
+            try await Task.sleep(for: .milliseconds(50))
+            try check(
+                !engine.isRunning && !player.ended && !player.playing,
+                "pausing near EOF invalidates completion without advancing")
+            try player.play()
             _ = try await render(36)
             try await Task.sleep(for: .milliseconds(50))
             try check(player.ended && !player.playing && abs(player.position - duration) < 0.001, "natural EOF")

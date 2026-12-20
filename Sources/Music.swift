@@ -70,9 +70,8 @@ actor Music {
         _ = try execute(action.source)
     }
 
-    func artwork(maxPixels: Int) -> CGImage? {
-        guard let data = try? execute(Self.artworkSource).data else { return nil }
-        return Artwork.decode(data, maxPixels: maxPixels)
+    func artworkData() -> Data? {
+        try? execute(Self.artworkSource).data
     }
 
     private func execute(_ source: String) throws -> NSAppleEventDescriptor {

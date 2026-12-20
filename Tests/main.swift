@@ -45,6 +45,10 @@ expect(clock.value(3) == 2, "seek backwards")
 clock.set(3, at: 4, running: false, reset: false)
 expect(clock.value(888) == 3, "pause")
 
+clock.toggle(at: 5)
+clock.toggle(at: 5.2)
+expect(abs(clock.value(90) - 3.2) < 0.0001 && !clock.playing, "instant transport toggles preserve the playhead")
+
 func hits(_ frequency: Double, pulses: Bool) -> Int {
     var detector = RhythmDetector(rate: 48000)
     var count = 0
