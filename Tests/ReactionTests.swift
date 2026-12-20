@@ -1,6 +1,49 @@
 import Cocoa
 
+private func testMusicClock() {
+    var clock = PlaybackClock()
+    // A track can be stuck loading while Music keeps returning "playing".
+    // Check between polls as well as at them to catch a sawtooth playhead.
+    var stable = true
+    for i in 0..<10 {
+        let t = Double(i) * 0.45
+        clock.syncMusic(i % 2 == 0 ? 0 : 0.02, at: t, running: true, reset: i == 0)
+        stable = stable && clock.playing && !clock.advancing(at: t) && clock.value(t + 0.44) == 0
+    }
+    expect(stable, "Music loading holds the first lyric and suppresses repeated pulses")
+    clock.syncMusic(0, at: 4.5, running: false, reset: false)
+    clock.toggle(at: 5)
+    expect(clock.playing && clock.value(5.25) == 0, "Play at zero waits for Music to advance")
+    clock.syncMusic(0, at: 5.3, running: true, reset: false)
+    clock.syncMusic(0.25, at: 5.75, running: true, reset: false)
+    expect(clock.advancing(at: 6) && clock.value(6) == 0.5, "first advancing poll starts interpolation")
+
+    clock.syncMusic(65, at: 6.2, running: false, reset: false)
+    clock.toggle(at: 7)
+    clock.syncMusic(65, at: 7.02, running: true, reset: false)
+    expect(clock.advancing(at: 7.2) && clock.value(7.2) > 65.15, "immediate play confirmation keeps moving")
+    clock.syncMusic(65.5, at: 7.5, running: true, reset: false)
+    let frozen = clock.value(7.95)
+    clock.syncMusic(65.5, at: 7.95, running: true, reset: false)
+    clock.syncMusic(65.62, at: 8.4, running: true, reset: false)
+    expect(clock.value(8.8) == frozen, "mid-song stall holds the displayed word through catch-up")
+    clock.syncMusic(66.07, at: 8.85, running: true, reset: false)
+    expect(clock.advancing(at: 9) && clock.value(9) > 66.2, "resume after a mid-song stall")
+    expect(
+        clock.advancing(at: 10.6) && !clock.advancing(at: 11) && clock.value(11) == clock.value(80),
+        "bridge one failed Music read and cap stale extrapolation")
+    clock.syncMusic(12, at: 11.5, running: true, reset: false)
+    expect(clock.value(11.75) == 12.25, "backward Music seek resets the playhead")
+    clock.syncMusic(0, at: 12, running: true, reset: false)
+    expect(clock.value(12.4) == 0, "seek to start waits for real progress")
+    clock.syncMusic(32, at: 12.45, running: true, reset: true)
+    expect(clock.value(12.7) == 32.25, "a new song clears Music loading state")
+    clock.set(0, at: 13, running: true, reset: true)
+    expect(clock.value(30) == 17, "switching to preview removes Music extrapolation limits")
+}
+
 func runReactionTests() {
+    testMusicClock()
     let tuning = Reactivity()
     // Two seconds of sustained bass with a quiet high hat and a midrange
     // snare. These accents land inside the former bass-only refractory period.

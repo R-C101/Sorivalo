@@ -223,9 +223,8 @@ final class ListeningSession {
     private func receive(_ snapshot: Music.Snapshot) {
         let track = snapshot.track
         let changed = track != current
-        clock.set(snapshot.position, at: snapshot.sampledAt, running: snapshot.playing, reset: changed)
+        clock.syncMusic(snapshot.position, at: snapshot.sampledAt, running: snapshot.playing, reset: changed)
         if preferences.playing != snapshot.playing { preferences.playing = snapshot.playing }
-        state.source = snapshot.playing ? "Apple Music" : "Apple Music paused"
         guard changed else { return }
         current = track
         preferences.songStyles = SongStyles.next(preferences)
@@ -336,7 +335,6 @@ final class ListeningSession {
         if direction == 0, current != nil {
             clock.toggle(at: now)
             preferences.playing = clock.playing
-            state.source = clock.playing ? "Apple Music" : "Apple Music paused"
         }
         transportRevision &+= 1
         let revision = transportRevision
@@ -355,7 +353,6 @@ final class ListeningSession {
                 if direction == 0, self.current != nil {
                     self.clock.toggle(at: self.now)
                     self.preferences.playing = self.clock.playing
-                    self.state.source = self.clock.playing ? "Apple Music" : "Apple Music paused"
                 }
                 self.onError?(
                     "Playback unavailable",
@@ -422,7 +419,10 @@ final class ListeningSession {
             state.position =
                 p.source == .apple ? clock.value(t) : clock.value(t).truncatingRemainder(dividingBy: 20)
         }
-        let playing = local ? player.playing : clock.playing
+        let playing = local ? player.playing : clock.advancing(at: t)
+        if p.source == .apple, current != nil {
+            state.source = playing ? "Apple Music" : clock.playing ? "Apple Music loading…" : "Apple Music paused"
+        }
         state.offset = p.offset - (p.source == .preview ? 0 : p.delay)
         let sample = local ? player.reading : (p.audio ? tap.reading : OutputTap.Reading())
         if p.audio && dropWindow.overloaded(sample.drops, at: t) {

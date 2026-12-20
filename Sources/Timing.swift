@@ -73,14 +73,59 @@ struct Score {
 
 struct PlaybackClock {
     var position = 0.0, sampled = 0.0, playing = false
-    func value(_ now: Double) -> Double { position + (playing ? max(0, now - sampled) : 0) }
-    mutating func toggle(at time: Double) {
-        set(value(time), at: time, running: !playing, reset: true)
+    private var musicPosition: Double?
+    private var holding = false
+    private static let seekTolerance = 0.1
+
+    // A single failed read takes about 1.7s including the retry delay. Bridge
+    // it, but never run through the song indefinitely on a stale Apple event.
+    private var extrapolationLimit: Double { musicPosition == nil ? .infinity : 2 }
+
+    func advancing(at now: Double) -> Bool {
+        playing && !holding && now - sampled < extrapolationLimit
     }
+
+    func value(_ now: Double) -> Double {
+        guard playing && !holding else { return position }
+        return position + min(extrapolationLimit, max(0, now - sampled))
+    }
+
+    mutating func toggle(at time: Double) {
+        position = value(time)
+        sampled = time
+        playing.toggle()
+        if playing, let musicPosition, musicPosition < Self.seekTolerance { holding = true }
+    }
+
     mutating func set(_ seconds: Double, at now: Double, running: Bool, reset: Bool) {
         let error = seconds - value(now)
         position = reset || !running || !playing || abs(error) > 0.18 ? seconds : value(now) + 0.3 * error
         playing = running
         sampled = now
+        holding = false
+        musicPosition = nil
+    }
+
+    /// Music reports "playing" while loading. Compare its raw positions, not
+    /// our interpolated clock, to distinguish a stalled stream from a seek.
+    mutating func syncMusic(_ seconds: Double, at now: Double, running: Bool, reset: Bool) {
+        let delta = seconds - (musicPosition ?? seconds)
+        let restart = reset || musicPosition == nil || delta < -Self.seekTolerance
+        let displayed = value(now)
+        // Near zero, wait for the first advancing read. On a later stall,
+        // hold the last displayed word until the real playhead catches up.
+        // The immediate reply to Play can arrive before the position moves.
+        let nearStart = seconds < Self.seekTolerance
+        let stationary = delta < 0.04 && (holding || (playing && now - sampled >= 0.1))
+        let stalled = nearStart || (!restart && (stationary || (holding && seconds < displayed)))
+        if running && stalled {
+            position = restart ? seconds : displayed
+            sampled = now
+            playing = true
+            holding = true
+        } else {
+            set(seconds, at: now, running: running, reset: restart || holding)
+        }
+        musicPosition = seconds
     }
 }
