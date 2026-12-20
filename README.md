@@ -2,17 +2,24 @@
 
 A free local music player and Apple Music companion for Intel and Apple silicon Macs running macOS 14.2 or newer. It runs in a window, full screen, or as a click-through desktop overlay. See [Quick Start](Quick%20Start.txt) for permissions and controls.
 
-![Fifteen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
+![Sixteen lyric scenes and examples of edge lighting in the silent preview](Styles.png)
 
-## Local files
+## First launch
 
-Open Rimlight and press Command-L, drag audio files onto the window, or choose Rimlight from Finder’s Open With menu. Opening several files makes a play queue. The previous and next controls wrap on a manual press. Playback stops at the end of the last track. The queue lives only in memory. Switching away stops the local player. Returning to local files prepares the selected song paused. Music and other external players keep their own playback state.
+The welcome screen previews favorite styles and colors before asking for a source. Skip either customization step. Choosing Apple Music checks Automation access even when nothing is playing. A denial offers a retry or another source. System beats is a separate opt-in for analyzing all Mac audio. Without it the Apple Music visualizer follows lyric timing. Local playback and Preview need neither permission. Settings → General can reopen setup.
+
+## Local music library
+
+Use File → Add Music Folder (Command-D). Rimlight saves only the folder paths on this Mac and scans recursively in the background when the library opens. Search filenames and folders with Command-4, then choose a song to queue the visible list from that position. Refresh to find changes. Removing a folder leaves the files and active queue intact. Scanning skips hidden files, packages and symbolic links.
+
+
+For one-time playback, press Command-L, drag audio files onto the window, or choose Rimlight from Finder’s Open With menu. Opening several files makes a play queue. The previous and next controls wrap on a manual press. Playback stops at the end of the last track. The queue lives only in memory. Switching away stops the local player. Returning to local files prepares the selected song paused. Music and other external players keep their own playback state.
 
 Try [First Light](Samples/First%20Light.mp3) with its [timed visual poem](Samples/First%20Light.lrc) in the same folder. The 12-second instrumental, artwork and words were made for this demo. The text is synchronized to the arrangement.
 
 - The file picker accepts MP3, M4A, AAC, WAV, AIFF, FLAC and CAF. Codec support depends on the Mac and the file must be unprotected.
 - Local audio goes from AVAudioPlayerNode through a mixer. A copy of the decoded samples feeds the visualizer. This mode requires neither Music automation nor system audio recording permission.
-- For a file named Song.mp3, Rimlight checks Song.ttml and Song.lrc before embedded lyrics. It reads album art from the tags, then checks cover.jpg, cover.png and folder.jpg next to the audio file.
+- For a file named Song.mp3, Rimlight checks Song.ttml and Song.lrc before embedded lyrics. It reads album art from the tags, then checks cover.jpg, cover.png and folder.jpg next to the audio file. If no timing is found, a temporary centered visualizer replaces the lyric area by default. An explicit 3D Off choice is respected. Turn off automatic switching in Settings → Lyrics. Plain text remains available in the transcript.
 - Online lookup for local music is optional and defaults to off. When enabled under Settings → Lyrics, missing synchronized lyrics can be requested using title, artist, album and duration. If the title tag is blank, the file’s base name serves as the title. Audio and folder paths stay local.
 
 ## Controls
@@ -24,6 +31,12 @@ Messages scrolls completed bubbles upward over 320 ms or less, keeping up to fou
 **Visualizer only** (Command-3) works in the window and full screen. The 3D menu also has a dedicated Full screen visualizer button. The player hides lyrics, status and track details without erasing the saved lyric choice. If 3D was off it uses Ferrofluid temporarily. Move the mouse to reveal controls. Command-F toggles full screen separately. The window background defaults to the current album artwork, cropped to fill. The desktop overlay always remains transparent.
 
 ## Scenes
+
+Toggle any combination of 3D, lyric and lighting shuffle in Settings → Visuals. New songs pick different styles without overwriting manual choices. Pausing, seeking and reloading lyrics keep the same styles. Off and Visualizer Only choices are respected.
+
+- Paper Chorus animates folded paper by word. With line timestamps the entire ribbon unfolds together.
+- Coastline layers attack snapshots over eight seconds of playback. A seek or track change clears the old ridges.
+- Sound Lathe turns a four-second history of sound into glass grooves. Tesla Coil draws a wound tower and branching electrical arcs.
 
 - Constellation connects individual word-stars. With line-only data, the whole formation appears together. Seeking reconstructs the same pattern.
 - Glass chimes hangs words on translucent prisms that swing at each word onset. Vinyl etches the phrase around a rotating record. Split flap animates hinged letter tiles.
@@ -42,11 +55,13 @@ Community coverage and timing vary with recording, language, spelling and song v
 
 ## Colors and movement
 
-**Visual colors** in Lights, 3D and Settings → Visuals defaults to Album cover. The artwork worker samples a 48 × 48 thumbnail, ranks hues by saturation and brightness and builds a three-stop gradient for bars, rails and ribbons. A single hue gets a lighter tint. Monochrome covers get silver. Choose Neon, Sunset, Ocean or Silver for a consistent appearance across songs.
+**Visual colors** in Lights, 3D and Settings → Visuals defaults to Album cover. The artwork worker samples a 48 × 48 thumbnail, ranks hues by saturation and brightness and builds a three-stop gradient for bars, rails and ribbons. A single hue gets a lighter tint. Monochrome covers get silver. Local songs without a cover use silver on black. Custom offers three persistent sRGB stops via the system color panel or #RRGGBB. Edge glow and 3D use the first and last. Choose Neon, Sunset, Ocean or Silver for a consistent appearance across songs.
 
 **Sensitivity** in Lights, 3D and Settings → Audio is one shared preference, starting at 70%. The reset arrow restores this value. Sensitivity controls the threshold for detecting quieter attacks, the movement of reactive lights and the amplitude of 3D effects. Brightness and pulse decay remain independent. Steady stays constant, and Reduce Motion takes precedence.
 
 ## Audio and performance
+
+Local pause keeps the audio graph ready for 1.5 seconds, then releases the analyzer and suspends the engine. Apple Music play/pause updates the local clock immediately and reconciles it with Music after the command returns. Artwork decoding stays off the serial Music executor.
 
 System beats is opt-in on every launch. [Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) provides the Mac output mix to a private input-only aggregate. Other apps can trigger effects. Some routes or protected streams may give no usable signal. The indicator distinguishes system beats, lyric pulse, missing signal and preview.
 
@@ -75,10 +90,12 @@ open Rimlight.app
 
 Run `./test.sh --sample` from a normal Mac terminal for the local playback integration test. This uses manual rendering to memory with Apple’s installed audio components. It produces no speaker output. Use `./test.sh --local /path/to/song.mp3` for an additional non-silent track over two seconds long.
 
+Use `./test.sh --metal` to render every 3D effect at two audio levels in an offscreen GPU texture.
+
 The scripts use the macOS SDK, Swift, Clang and Apple frameworks. No external packages or API keys are needed. A running instance picks up the new build on relaunch. Use `./build.sh --stage` to compile in .build/release without updating the working app. `./package.sh` copies the staged app and validates the extracted ZIP and creates the source ZIP. Run `./make-dmg.sh` afterwards to create the disk image. `Rimlight.app/Contents/MacOS/Rimlight --render` writes the silent sample gallery. Run `./test.sh --scripts` in a logged-in desktop session where Music's scripting dictionary is available.
 
 - App, Commands, Settings and Controls own windows, the menu bar and the SwiftUI popover. Preferences maintains shared state and persists customization.
-- Session owns playback polling, cancellation and source changes. LocalPlayer manages the audio graph. LocalFiles handles metadata, file selection and queue state. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
+- Session owns playback polling, cancellation and source changes. LocalPlayer manages the audio graph. LocalFiles handles metadata, file selection and queue state. Library and LibraryView manage saved music folders, indexing and search. Music serializes scripting requests off the main thread. Timing and Lyrics files implement matching, parsing, clock correction and cue selection.
 - Stage, Presentation and Render files share layout and layer composition. Palette samples colors on artwork changes. Typography, Lighting and Orb files draw individual scenes. OrbShader contains the Metal source. OrbFallback provides a software path.
 - Pulse, Rhythm, Spectrum and Audio/Capture handle system audio separately from the display link.
 

@@ -1,31 +1,39 @@
-Rimlight 0.7 for Mac
+Rimlight 0.8 for Mac
 Apple silicon and Intel • macOS 14.2 or newer
 
-Open Rimlight.app. The source menu switches between local files, Apple Music and a silent preview.
+Open Rimlight.app. In the silent welcome preview, pick your favorite styles and colors or skip either step. Choose where your music comes from. Run setup again from Settings → General.
+
+Apple Music needs Automation permission to read the song and control playback. If access is denied, enable Music under Rimlight in Privacy & Security → Automation, then retry. Live system beats need a separate permission to analyze Mac audio. With that feature off, lighting follows lyric cues. The local player and silent preview need neither permission.
 
 Play local music
-Drop audio files onto the player or press Command-L. Opening files starts playback and replaces the queue. Choose several files together to play them in order. The list button shows the queue. Drag the timeline to seek. Rimlight does not pause other apps when you open a file.
+Use File → Add Music Folder (Command-D) to choose one or more folders. Your library remembers them and scans subfolders for MP3, WAV, AIFF, FLAC, AAC, M4A and CAF files. Open your library with Command-4. Search filenames and folders. Click a song to play from that point in the list, or click Play All. Refresh to find new songs. Removing a folder from the library leaves the files on disk.
+
+For one-time playback, drop audio files onto the player or press Command-L. Opening files starts playback and replaces the queue. Choose several files together to play them in order. The list button shows the queue. Drag the timeline to seek. Rimlight does not pause other apps when you open a file.
 
 Try Samples/First Light.mp3 with its matching LRC file in the same folder. This 12-second instrumental has a timed visual poem. The words are written for the demo. It contains no vocals.
 
-Rimlight reads embedded artwork, or cover.jpg, cover.png or folder.jpg in the same folder. For lyrics, use a matching TTML or LRC file or embedded tags. Online lookup for local files is off by default. Enable it in Settings → Lyrics if desired. No audio capture permission is needed. The queue is forgotten on quit.
+Rimlight reads embedded artwork, or cover.jpg, cover.png or folder.jpg in the same folder. Rimlight looks for lyric files with the same name and checks the song’s tags. LRC marks the start of lines and sometimes words. TTML can also mark the end of each word. Without timed lyrics, the visualizer takes over. Change that in Settings → Lyrics. Plain lyrics are available as a transcript. Online lookup for local files is off by default. Enable it in Settings → Lyrics if desired. No audio capture permission is needed. The queue is forgotten on quit.
 
 Playback and visuals
 
 1. Start a song in Music, choose Apple Music in Rimlight and allow Automation. The app reads the track, playhead and cover. The previous, play and next buttons control Music in live mode.
 2. Pick a lyric scene in Lyrics. Each style holds the last word or line until the next one starts. Messages keeps each finished line visible as the next bubble pushes it up, Word stack rolls through the phrase, and Karaoke highlights available word cues. Settings are saved locally.
 3. Open Lights and try DJ Bars or LED Rails. Use the waveform button to analyze system audio. Leave it off for cue-driven lighting. Lightweight mode is on by default. If playback ever stutters, turn the waveform button off.
-4. Try 3D → Ferrofluid, Retro grid, Plasma, Lava or Trefoil. Turn on Visualizer only or press Command-3 to center the 3D visual and hide lyrics and track details. Press Command-3 again to restore your listening layout. Full screen visualizer opens the same view in full screen. Move the pointer to bring controls back.
+4. Try 3D → Ferrofluid, Retro grid, Plasma, Lava, Trefoil, Sound Lathe or Tesla Coil. Turn on Visualizer only or press Command-3 to center the 3D visual and hide lyrics and track details. Press Command-3 again to restore your listening layout. Full screen visualizer opens the same view in full screen. Move the pointer to bring controls back.
 5. Timing shows the lyric source. With real word timestamps the app follows the supplied cues. For line-only lyrics it shows each whole line by default. Optional word estimates can miss stretched notes. Plain text opens as a manual transcript. Import a timed LRC or TTML file for the current song with Command-O.
 6. Command-F toggles full screen. Command-2 shows a click-through overlay. Return via the waveform menu bar icon or Rimlight in the Dock. Command-1 shows the listening window. Command-R reloads the current song.
 
 Scenes
+Paper Chorus unfolds a ribbon as words arrive. Coastline draws eight seconds of sound as receding ridges. Sound Lathe shapes glass from the last four seconds of music. Tesla Coil sends branching arcs from a coiled tower.
+
+In Settings → Visuals, choose which styles shuffle when a song changes. Disabled effects stay off. Switching shuffle off restores your original choice.
+
 Constellation connects the words as they appear. Glass chimes lights individual prisms. Vinyl spins the phrase around a record. Split flap flips individual letters into place. For a 3D knot that reacts along its length, pair Trefoil with Lights → Cut glass.
 
 Background, sensitivity and colors
 Open Lights or 3D. Background fills the window with the current cover by default. Choose Blurred artwork or Black for a softer backdrop. Sensitivity starts at 70% and affects both. Raise it to bring out quieter details or lower it for calmer movement. The reset arrow returns to 70%. Brightness is separate. Local files drive effects directly. In Apple Music mode the waveform switch enables system audio analysis. With it off, the lights follow lyric timing instead. Steady stays at a constant brightness.
 
-Visual colors defaults to Album cover. Rimlight samples each new cover automatically. Choose Neon, Sunset, Ocean or Silver to keep a fixed palette across songs.
+Visual colors defaults to Album cover. Rimlight samples each new cover automatically. Songs without artwork use silver on black. Choose a fixed palette or choose Custom in Settings → Visuals. Pick three colors using the macOS color panel or six-digit hex codes. The glow and 3D visuals use the first and last. Bars also use the middle.
 
 Settings
 Press Command-comma or click the gear. Changes apply immediately.
