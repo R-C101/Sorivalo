@@ -22,12 +22,10 @@ func testLaunchCue() throws {
         for y in stride(from: 133, through: 164, by: 3) {
             for x in stride(from: 125, through: 425, by: 3) {
                 let i = y * image.bytesPerRow + x * 4
-                if pixels[i] > 240 && pixels[i + 1] < 175 && pixels[i + 2] < 104 {
-                    markX = min(markX ?? x, x)
-                }
-                if pixels[i] > 240 && pixels[i + 1] > 240 && pixels[i + 2] > 240 {
-                    letters += 1
-                }
+                guard pixels[i] > 240, pixels[i + 1] > 240, pixels[i + 2] > 240 else { continue }
+                markX = min(markX ?? x, x)
+                // Only the revealed name extends beyond the centered logo.
+                if x > 315 { letters += 1 }
             }
         }
         return (markX, letters)
@@ -40,6 +38,7 @@ func testLaunchCue() throws {
     expect(
         (145...185).contains(settled.markX ?? 0) && settled.letters > 60,
         "groove moves left to reveal name")
+    expect(GrooveMark.menuIcon().isTemplate, "menu bar adapts the groove to light and dark backgrounds")
     let suite = "LaunchTest-" + UUID().uuidString
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }

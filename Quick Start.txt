@@ -1,4 +1,4 @@
-Sorivalo 0.9.7 for Mac
+Sorivalo 1.0 for Mac
 By Rishit Chugh
 Apple silicon and Intel • macOS 14.2 or newer
 
@@ -26,7 +26,7 @@ If the player closes or a song has no timed lyrics, the scene takes center stage
 3. Open Lights and try DJ Bars or LED Rails. Use the waveform button to analyze system audio. Leave it off for cue-driven lighting. Lightweight mode is on by default. If playback ever stutters, turn the waveform button off.
 4. Try 3D → Ferrofluid, Retro grid, Plasma, Lava, Trefoil, Sound Lathe or Tesla Coil. Turn on Visualizer only or press Command-3 to center the 3D visual and hide lyrics and track details. Press Command-3 again to restore your listening layout. Full screen visualizer opens the same view in full screen. Move the pointer to bring controls back.
 5. Timing shows the lyric source. With real word timestamps the app follows the supplied cues. For line-only lyrics it shows each whole line by default. Optional word estimates can miss stretched notes. Plain text opens as a manual transcript. Import a timed LRC or TTML file for the current song with Command-O.
-6. Command-F toggles full screen. Command-2 shows a click-through overlay with a full-size centered scene and song details above the Dock. Return via the waveform menu bar icon or Sorivalo in the Dock. Command-1 shows the listening window. Command-R reloads the current song.
+6. Command-F toggles full screen. Command-2 shows a click-through overlay with a full-size centered scene and song details above the Dock. Return via the S in the menu bar or Sorivalo in the Dock. Command-1 shows the listening window. Command-R reloads the current song.
 
 Scenes
 Choose Words to keep the lyric centered. Drift moves each word a short distance in a large window or full screen. Quick words stay closer together. In Lyrics, set Transition to Lift, Drag, Split, Pop or Shuffle. Shuffle varies each word change within the song. Turn off Show full line to hide the supporting phrase. If the song only has line timestamps, enable Estimate missing word times in Settings → Lyrics for individual words.

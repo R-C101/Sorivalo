@@ -18,7 +18,7 @@ xcrun lipo "$check/Sorivalo.app/Contents/MacOS/Sorivalo" -verify_arch arm64 x86_
 echo "Verified both architectures and signature in $check/Sorivalo.app"
 cp -R Audio Sources Tests Samples build.sh package.sh make-dmg.sh test.sh README.md GUIDE.md DEVELOPMENT.md "Quick Start.txt" PRODUCT.md DESIGN.md Info.plist Preview.png Styles.png .gitignore .swift-format "$source_dir/"
 mkdir -p "$source_dir/Review/Previews"
-cp Review/Previews/Sorivalo.mp4 Review/Previews/Sorivalo.gif "$source_dir/Review/Previews/"
+cp Review/Previews/Sorivalo.mp4 Review/Previews/Sorivalo.gif Review/Previews/Sorivalo.png "$source_dir/Review/Previews/"
 ditto -c -k --norsrc --keepParent "$source_dir" Sorivalo-Source.zip
 unzip -tq Sorivalo-Source.zip
 

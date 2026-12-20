@@ -1,6 +1,6 @@
 import Cocoa
 
-/// The Sway record groove, in the 96-point coordinates of the master SVG.
+/// Shared 96-point outline for the app icon, opening title, setup and menu bar.
 enum GrooveMark {
     private static let outline: CGPath = {
         let path = CGMutablePath()
@@ -24,12 +24,23 @@ enum GrooveMark {
         return path.copy()!
     }()
 
+    @MainActor static let image = bitmap(72, 72) { context in
+        draw(in: context, center: CGPoint(x: 36, y: 36), size: 72)
+    }
+
+    @MainActor static func menuIcon() -> NSImage {
+        let icon = NSImage(cgImage: image, size: NSSize(width: 18, height: 18))
+        icon.isTemplate = true
+        icon.accessibilityDescription = "Sorivalo"
+        return icon
+    }
+
     static func draw(in context: CGContext, center: CGPoint, size: CGFloat) {
         context.saveGState()
         context.translateBy(x: center.x, y: center.y)
         context.scaleBy(x: size / 96, y: -size / 96)
         context.translateBy(x: -48, y: -48)
-        context.setFillColor(rgb(0xff9856).cgColor)
+        context.setFillColor(NSColor.white.cgColor)
         context.addPath(outline)
         context.fillPath()
         context.restoreGState()

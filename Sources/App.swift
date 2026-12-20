@@ -57,7 +57,7 @@ final class Sorivalo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView = dock
 
         icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        icon.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Sorivalo")
+        icon.button?.image = GrooveMark.menuIcon()
         icon.button?.toolTip = "Sorivalo"
         footer = NSHostingView(rootView: ControlBar(p: defaults) { [weak self] in self?.run($0) })
         footer.translatesAutoresizingMaskIntoConstraints = false

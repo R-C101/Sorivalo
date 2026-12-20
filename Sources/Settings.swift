@@ -143,7 +143,7 @@ private struct SettingsView: View {
         }
         Section {
             Text(
-                "Change lyric, light and 3D styles directly in the player. In desktop mode use the waveform menu to return to the listening window."
+                "Change lyric, light and 3D styles directly in the player. In desktop mode use the S in the menu bar to return to the listening window."
             )
             .foregroundStyle(.secondary)
             HStack {

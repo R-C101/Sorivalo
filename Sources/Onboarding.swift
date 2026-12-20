@@ -312,7 +312,10 @@ private struct ScenePreview: View {
             }
             VStack {
                 VStack(spacing: 0) {
-                    Text("Sorivalo").font(.custom("AvenirNext-Bold", size: 25))
+                    HStack(spacing: 6) {
+                        Image(decorative: GrooveMark.image, scale: 3)
+                        Text("Sorivalo").font(.custom("AvenirNext-Bold", size: 25))
+                    }
                     Text("By Rishit Chugh").font(.system(size: 12, weight: .medium))
                 }
                 Spacer()

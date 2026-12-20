@@ -25,7 +25,7 @@ Press **⌘,** to open Settings. Changes apply as you listen.
 | Shortcut | Action |
 | --- | --- |
 | **⌘1** | Return to the listening window |
-| **⌘2** | Keep the 3D scene centered on your desktop with the album and lyrics at the bottom. Clicks pass through to the app underneath. Use the waveform in the menu bar to return. |
+| **⌘2** | Keep the 3D scene centered on your desktop with the album and lyrics at the bottom. Clicks pass through to the app underneath. Use the S in the menu bar to return. |
 | **⌘3** | Toggle Visualizer Only. Your lyric style is saved for when you switch back. |
 | **⌘F** | Enter or leave full screen |
 | **⌘4** | Open your music library |

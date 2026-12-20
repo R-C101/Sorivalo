@@ -7,3 +7,7 @@ Rimlight-*.zip
 Rimlight-*.dmg
 Sorivalo-*.zip
 Sorivalo-*.dmg
+
+# Local naming studies and design drafts
+/Review/*
+!/Review/Previews/
